@@ -1,6 +1,6 @@
 # fxck-twitter: spec and plan
 
-Status: **draft, waiting for sign-off**. No code written yet.
+Status: **approved**. No code written yet.
 
 ## Goal
 
