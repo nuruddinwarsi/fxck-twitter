@@ -4,19 +4,19 @@ const shows = (page, text) => expect(page.getByText(text)).toBeVisible();
 const HOME = 'https://x.com/home';
 
 test('blocks every way in', async ({ app }) => {
-  const page = await app.logIn();
+  const twitter = await app.logIn();
   await app.startTestBlock(60_000);
-  await shows(page, 'Twitter is blocked');
+  const page = await app.expectBlocked(twitter);
 
-  await shows(await app.open(HOME), 'Twitter is blocked');
-  await shows(await app.open('https://twitter.com/'), 'Twitter is blocked');
+  await app.expectBlocked(await app.open(HOME));
+  await app.expectBlocked(await app.open('https://twitter.com/'));
 
   const other = await app.open('https://other.test/');
   await other.getByText('Twitter link').click();
-  await shows(other, 'Twitter is blocked');
+  await app.expectBlocked(other);
 
   await page.goBack().catch(() => {});
-  await shows(page, 'Twitter is blocked');
+  await app.expectBlocked(page);
 });
 
 test("blocks pages from Twitter's service worker", async ({ app }) => {
@@ -27,8 +27,18 @@ test("blocks pages from Twitter's service worker", async ({ app }) => {
   await shows(page, 'Cached Twitter');
 
   await app.startTestBlock(60_000);
-  await shows(page, 'Twitter is blocked');
-  await shows(await app.open(HOME), 'Twitter is blocked');
+  await app.expectBlocked(page);
+  await app.expectBlocked(await app.open(HOME));
+});
+
+test('a "Leave site?" prompt can not keep Twitter open', async ({ app }) => {
+  const page = await app.logIn();
+  page.on('dialog', (dialog) => dialog.dismiss().catch(() => {})); // "Cancel" stays on the page
+  await page.evaluate(() => window.addEventListener('beforeunload', (e) => e.preventDefault()));
+  await page.getByText('Twitter home').click(); // the browser only asks after a click
+  await app.startTestBlock(60_000);
+  const twitterTabs = () => app.helper.evaluate(async () => (await chrome.tabs.query({ url: 'https://x.com/*' })).length);
+  await expect.poll(twitterTabs).toBe(0);
 });
 
 test('deletes all cookies and confirms the logout', async ({ app, fake }) => {
@@ -57,7 +67,7 @@ for (const mode of ['fail', 'hang']) {
     const state = await app.readState();
     expect(state.block).not.toBeNull();
     expect(state.lastLogout.confirmed).toBe(false);
-    await shows(await app.open(HOME), 'Twitter is blocked');
+    await app.expectBlocked(await app.open(HOME));
   });
 }
 
@@ -76,7 +86,7 @@ test('already logged out', async ({ app, fake }) => {
   const lastLogout = { at: 1, confirmed: true };
   await app.patchState({ lastLogout });
   await app.startTestBlock(60_000);
-  await shows(page, 'Twitter is blocked');
+  await app.expectBlocked(page);
   expect(fake.logouts).toHaveLength(0);
   expect((await app.readState()).lastLogout).toEqual(lastLogout);
 });
@@ -86,14 +96,14 @@ test('survives a restart', async ({ app }) => {
   await app.startTestBlock(60_000);
   const { until } = (await app.readState()).block;
   await app.restart();
-  await shows(await app.open(HOME), 'Twitter is blocked');
+  await app.expectBlocked(await app.open(HOME));
   expect((await app.readState()).block.until).toBe(until);
 });
 
 test('ends on time', async ({ app, fake }) => {
-  const page = await app.logIn();
+  const twitter = await app.logIn();
   await app.startTestBlock(3_000);
-  await shows(page, 'Twitter is blocked');
+  const page = await app.expectBlocked(twitter);
   await expect(page.getByText('The block is over. You can open Twitter again.')).toBeVisible({ timeout: 5_000 });
 
   fake.requests.length = 0;
@@ -102,9 +112,9 @@ test('ends on time', async ({ app, fake }) => {
 });
 
 test('countdown page', async ({ app }) => {
-  const page = await app.logIn();
+  const twitter = await app.logIn();
   await app.startTestBlock(60_000);
-  await shows(page, 'Twitter is blocked');
+  const page = await app.expectBlocked(twitter);
   await shows(page, /^\d+:\d\d$/);
   await shows(page, /You can log in again at \d/);
   await expect(page.getByRole('button')).toHaveCount(0);

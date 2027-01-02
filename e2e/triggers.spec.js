@@ -24,7 +24,7 @@ test('closing one of two tabs blocks the other', async ({ app }) => {
   const first = await logInAndStart(app);
   const second = await app.open(HOME);
   await first.close();
-  await shows(second, 'Twitter is blocked');
+  await app.expectBlocked(second);
 });
 
 test('closing a window with two tabs makes one block', async ({ app, fake }) => {

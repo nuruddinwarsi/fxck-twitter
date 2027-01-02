@@ -131,6 +131,19 @@ class App {
     }).toPass();
   }
 
+  // The extension unloads a Twitter tab before redirecting it. The tab stays,
+  // but Playwright reports a closed page and a new one.
+  currentPage(page) {
+    return page.isClosed() ? this.context.pages().filter((p) => p !== this.helper).at(-1) : page;
+  }
+
+  async expectBlocked(page) {
+    await expect(async () => {
+      await expect(this.currentPage(page).getByText('Twitter is blocked')).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 10_000 });
+    return this.currentPage(page);
+  }
+
   cookies() {
     return this.helper.evaluate(async (domains) => {
       const lists = await Promise.all(domains.map((domain) => chrome.cookies.getAll({ domain, partitionKey: {} })));

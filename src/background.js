@@ -173,7 +173,11 @@ const twitterTabs = () => chrome.tabs.query({ url: TWITTER_PAGES });
 async function sendTabsAway() {
   for (const tab of await twitterTabs()) {
     const url = tab.incognito ? 'about:blank' : chrome.runtime.getURL(BLOCKED_PAGE);
-    await ignoreClosedTab(chrome.tabs.update(tab.id, { url }));
+    // Unloading the page first skips its "Leave site?" prompt, where Cancel
+    // would keep Twitter open. A tab that is still loading may already be on its
+    // way out, and unloading it again would cancel that.
+    const unloaded = tab.status === 'complete' && (await ignoreClosedTab(chrome.tabs.discard(tab.id)));
+    await ignoreClosedTab(chrome.tabs.update(unloaded ? unloaded.id : tab.id, { url }));
   }
 }
 

@@ -16,6 +16,9 @@ const cookieCounts = (app) =>
     return lists.map((list) => list.length);
   });
 
+const incognitoTwitterTabs = (app) =>
+  app.helper.evaluate(async () => (await chrome.tabs.query({ url: 'https://x.com/*' })).filter((t) => t.incognito).length);
+
 async function logInToBoth(app) {
   const normal = await app.logIn();
   const incognito = await openIncognito(app, HOME);
@@ -31,14 +34,15 @@ test.beforeEach(({ app }) => app.allowIncognito());
 test('closing a normal tab blocks and logs out incognito too', async ({ app }) => {
   const { normal, incognito } = await logInToBoth(app);
   await normal.close();
-  await expect(incognito).toHaveURL('about:blank');
+  await expect.poll(() => app.currentPage(incognito).url()).toBe('about:blank');
+  await expect.poll(() => incognitoTwitterTabs(app)).toBe(0);
   await expect.poll(() => cookieCounts(app)).toEqual([0, 0]);
 });
 
 test('closing an incognito tab blocks the normal one', async ({ app }) => {
   const { normal, incognito } = await logInToBoth(app);
   await incognito.close();
-  await expect(normal.getByText('Twitter is blocked')).toBeVisible();
+  await app.expectBlocked(normal);
 });
 
 test('incognito tabs go to a blank page during a block', async ({ app, fake }) => {

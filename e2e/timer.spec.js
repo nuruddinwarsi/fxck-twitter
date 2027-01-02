@@ -1,7 +1,6 @@
 import { test, expect } from './fixtures.js';
 
 const HOME = 'https://x.com/home';
-const shows = (page, text) => expect(page.getByText(text)).toBeVisible();
 const badge = (app) => app.helper.evaluate(() => chrome.action.getBadgeText({}));
 
 // Leaves Twitter open behind the helper page, with a 1-minute session that has used no time.
@@ -28,7 +27,7 @@ test('blocks when viewing time runs out', async ({ app }) => {
   const seconds = await secondsUntilBlock(app);
   expect(seconds).toBeGreaterThan(55);
   expect(seconds).toBeLessThan(90);
-  await shows(page, 'Twitter is blocked');
+  await app.expectBlocked(page);
 });
 
 test('background tabs use no time', async ({ app }) => {
@@ -69,8 +68,8 @@ test('survives a stopped background script', async ({ app }) => {
   await app.helper.waitForTimeout(10_000);
   await app.stopBackgroundScript();
   expect(await secondsUntilBlock(app)).toBeLessThan(80);
-  await shows(page, 'Twitter is blocked');
+  await app.expectBlocked(page);
 
   await app.stopBackgroundScript();
-  await shows(await app.open(HOME), 'Twitter is blocked');
+  await app.expectBlocked(await app.open(HOME));
 });
