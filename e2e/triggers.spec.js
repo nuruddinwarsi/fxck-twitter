@@ -60,6 +60,19 @@ test('closing while logged out blocks', async ({ app }) => {
   await expectBlock(app);
 });
 
+// On a Mac the browser keeps running with no windows, and then lists no cookie stores.
+test('closing the last window deletes the cookies even if the logout fails', async ({ app, fake }) => {
+  fake.logoutMode = 'fail';
+  const page = await logInAndStart(app);
+  for (const other of app.context.pages()) if (other !== page) await other.close();
+  await page.close();
+  await expect.poll(() => fake.logouts.length).toBe(1);
+  await new Promise((resolve) => setTimeout(resolve, 1_000));
+  await app.openHelper();
+  expect((await app.readState()).block.loginEnded).toBe(true);
+  expect(await app.cookies()).toEqual([]);
+});
+
 test('harmless moves do nothing', async ({ app }) => {
   const page = await logInAndStart(app);
   const expectNothing = async (what) => {

@@ -4,6 +4,7 @@
 // "The logout request" in the design before changing it.
 const LOGOUT_URL = 'https://api.x.com/1.1/account/logout.json';
 const DOMAINS = ['x.com', 'twitter.com'];
+const NORMAL_STORE = '0';
 
 const readCookie = (name) => chrome.cookies.get({ url: 'https://x.com', name });
 
@@ -28,10 +29,13 @@ export async function endLogin() {
 }
 
 export async function deleteCookies() {
-  for (const store of await chrome.cookies.getAllCookieStores()) {
+  // Only stores with an open window are listed, and on a Mac the browser keeps
+  // running after its last window closes.
+  const open = (await chrome.cookies.getAllCookieStores()).map(({ id }) => id);
+  for (const storeId of new Set([NORMAL_STORE, ...open])) {
     for (const domain of DOMAINS) {
       // An empty partitionKey also returns partitioned cookies.
-      const cookies = await chrome.cookies.getAll({ domain, storeId: store.id, partitionKey: {} });
+      const cookies = await chrome.cookies.getAll({ domain, storeId, partitionKey: {} });
       await Promise.all(cookies.map(remove));
     }
   }
