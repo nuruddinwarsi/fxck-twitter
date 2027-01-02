@@ -1,6 +1,6 @@
 # Twitter session limiter: design
 
-Status: **approved** on 2027-01-02. No code written yet.
+Status: **approved** and built on 2027-01-02.
 
 Items marked _(call)_ were filled in by the designer, not asked for. Everything else came from the owner or was shown to them and accepted.
 
@@ -149,7 +149,7 @@ Manifest V3, plain JavaScript modules, no build step, no runtime dependencies, l
 - **Origin:** Twitter accepted the request with the extension as its origin. No request rule is needed to rewrite it.
 - **Result:** Twitter answered 200, the login cookie was gone, and the session disappeared from the account's session list.
 
-One Twitter tab was still open during this check. Sending it with every tab closed, and from Chrome, is covered by the final checks on real Twitter.
+One Twitter tab was still open during this check. The owner's final checks on real Twitter, in Chrome and Brave, then covered sending it after the only window was closed.
 
 The `authorization` value identifies Twitter's website, not the owner. Read it from Twitter's own requests while a tab is open instead of writing it into the code, and save it so a logout at next launch can use it _(call)_. This needs the `webRequest` permission. Never log it or any cookie value.
 

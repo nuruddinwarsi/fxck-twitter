@@ -2,7 +2,7 @@
 
 Chromium extension (Manifest V3) that logs the owner out of Twitter/X and blocks the site for a while, either when their viewing time runs out or when they close or leave a Twitter tab.
 
-**Current state:** built and passing its automated tests. Only the logout request has been checked on real Twitter so far (in Brave). The full pass in Chrome and Brave is still to do.
+**Current state:** built. The automated tests pass, and the owner checked it by hand on real Twitter in Chrome and Brave on 2027-01-02.
 
 ## Commands
 
