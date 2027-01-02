@@ -83,6 +83,7 @@ test('explains incognito', async ({ app }) => {
   expect((await app.getView()).incognitoAllowed).toBe(false);
   const page = await openSettings(app);
   await shows(page, /Allow in Incognito.*Allow in Private/);
+  await shows(page, /This logs you out and starts a block if Twitter is open/);
 });
 
 test('opens from the icon', async ({ app }) => {
