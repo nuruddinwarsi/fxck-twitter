@@ -24,6 +24,18 @@ Chromium extension (Manifest V3) that logs the owner out of Twitter/X and blocks
 - Delete the cookies even if Twitter's logout request fails or hangs.
 - Never log or print cookie values or the `authorization` header.
 
+## Formatting
+
+VS Code formats files with Prettier on save, so a file left formatted differently produces an unrelated diff the next time it's saved.
+
+- Format each file you create or edit with Prettier's defaults plus `singleQuote` and `jsxSingleQuote`. Format the whole file, even when that touches lines you didn't change.
+- This covers every file type Prettier supports except HTML, which VS Code formats with its own formatter.
+- Run the Prettier bundled with the VS Code extension. This command uses the project's own Prettier config instead when there is one:
+
+  ```sh
+  node "$(ls -d ~/.vscode/extensions/esbenp.prettier-vscode-*/node_modules/prettier/bin/prettier.cjs | tail -1)" --config-precedence prefer-file --single-quote --jsx-single-quote --write <files>
+  ```
+
 ## Traps
 
 - The background script is stopped after 30 seconds idle. Don't keep state in variables or rely on `setTimeout`.
