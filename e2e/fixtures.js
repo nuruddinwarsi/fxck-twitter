@@ -48,8 +48,12 @@ class App {
     });
     const worker = this.context.serviceWorkers()[0] ?? (await this.context.waitForEvent('serviceworker'));
     this.extensionId = new URL(worker.url()).host;
-    // State is read and written from an extension page, because Playwright can
-    // lose track of a restarted background script.
+    await this.openHelper();
+  }
+
+  // State is read and written from an extension page, because Playwright can
+  // lose track of a restarted background script.
+  async openHelper() {
     this.helper = await this.context.newPage();
     await this.helper.goto(`chrome-extension://${this.extensionId}/src/blocked.html`);
   }
@@ -57,6 +61,22 @@ class App {
   async restart() {
     await this.context.close();
     await this.launch();
+  }
+
+  // Changing this setting reloads the extension, which closes its pages.
+  async allowIncognito() {
+    const extensions = await this.context.newPage();
+    await extensions.goto('chrome://extensions');
+    await extensions.evaluate(async (extensionId) => {
+      // Without developer mode, the reload leaves an unpacked extension turned off.
+      await chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true });
+      await chrome.developerPrivate.updateExtensionConfiguration({ extensionId, incognitoAccess: true });
+    }, this.extensionId);
+    await expect(async () => {
+      await this.openHelper();
+      expect((await this.getView()).incognitoAllowed).toBe(true);
+    }).toPass();
+    await extensions.close();
   }
 
   // Kills the browser, so the extension can't react to its tabs closing.
@@ -90,7 +110,9 @@ class App {
     return this.helper.evaluate(async () => (await chrome.storage.local.get('state')).state ?? null);
   }
 
-  patchState(partial) {
+  // The background script saves state on every tab event, so let it finish first.
+  async patchState(partial) {
+    await this.getView();
     return this.helper.evaluate(async (patch) => {
       const { state } = await chrome.storage.local.get('state');
       await chrome.storage.local.set({ state: { ...state, ...patch } });
@@ -102,8 +124,11 @@ class App {
   }
 
   async startTestBlock(ms) {
-    await this.patchState({ session: null, block: { until: Date.now() + ms, loginEnded: false } });
-    return this.getView();
+    // Repeated if a late tab event overwrote it.
+    await expect(async () => {
+      await this.patchState({ session: null, block: { until: Date.now() + ms, loginEnded: false } });
+      expect((await this.getView()).blockedUntil).not.toBeNull();
+    }).toPass();
   }
 
   cookies() {

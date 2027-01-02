@@ -164,10 +164,11 @@ test('quitting with Twitter open', async ({ app, fake }) => {
 
 test('quitting long ago', async ({ app, fake }) => {
   await logInAndStart(app);
-  const { session } = await app.readState();
-  await app.patchState({ session: { ...session, lastTickAt: Date.now() - 60 * MINUTE } });
   await app.flushCookies();
   await app.helper.waitForTimeout(1_000);
+  // Last, because any tab event updates lastTickAt.
+  const { session } = await app.readState();
+  await app.patchState({ session: { ...session, lastTickAt: Date.now() - 60 * MINUTE } });
   await app.crash();
   await app.launch();
 
