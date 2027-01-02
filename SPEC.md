@@ -1,6 +1,6 @@
 # fxck-twitter: spec and plan
 
-Status: **approved**. No code written yet.
+Status: **replaced** by [the 2027-01-02 design](docs/superpowers/specs/2027-01-02-twitter-session-limiter-design.md). Kept for reference only. Don't build from this.
 
 ## Goal
 

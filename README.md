@@ -6,6 +6,6 @@ A Chromium extension that makes each visit to Twitter/X a single, time-limited s
 - close any X tab, or
 - leave X for another site in the same tab.
 
-Both the time limit and the block length are configurable, and both default to 15 minutes. A block can't be cancelled.
+Both are configurable. The defaults are 15 minutes of viewing and a 30-minute block. A block can't be cancelled.
 
-**Status:** planning. There is nothing to install yet. See [SPEC.md](SPEC.md) for the behaviour, design and build plan.
+**Status:** planning. There is nothing to install yet. See [the design](docs/superpowers/specs/2027-01-02-twitter-session-limiter-design.md) for the behaviour and technical approach.

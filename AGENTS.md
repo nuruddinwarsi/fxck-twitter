@@ -1,40 +1,34 @@
 # AGENTS.md
 
-Chromium extension (Manifest V3) that logs the user out of Twitter/X and blocks it for a while, after a viewing-time limit or when an X tab is closed or left.
+Chromium extension (Manifest V3) that logs the owner out of Twitter/X and blocks the site for a while, either when their viewing time runs out or when they close or leave a Twitter tab.
 
-`SPEC.md` is the source of truth for behaviour, design, acceptance criteria and the task list. Read it before changing anything. If the code needs to differ from it, propose the spec change first.
+**Current state:** design only, no code yet. Update this line and add the real commands as they come to exist.
 
-**Current state:** spec only, no code yet. Update this line, and the commands below, as tasks land.
+## Source of truth
 
-## Commands
+`docs/superpowers/specs/2027-01-02-twitter-session-limiter-design.md` says what to build and why. Read it before changing anything. If the code needs to differ from it, propose the spec change first.
 
-- Unit tests: `node --test`
-- Browser tests: `npx playwright test` (arrives with task 2)
-- Run it: open `chrome://extensions` (or `brave://extensions`), turn on Developer mode, choose **Load unpacked**, and select the repo root. Press the reload icon there after changing the manifest or `src/background.js`.
+## Rules
 
-There is no build step and no runtime dependency. Playwright is the only approved development dependency. Ask before adding another.
-
-## Code rules
-
-- Plain JavaScript ES modules.
-- `src/session.js` holds the logic and never calls `chrome.*`. Pass the current time in as an argument so tests control it.
-- `src/background.js` is the only file that changes cookies, rules, alarms, tabs or stored state. Pages send it messages.
-- Register all event listeners synchronously at the top level of the worker, or Chrome won't wake it for them.
+- Plain JavaScript modules. No build step and no runtime dependencies. Playwright is the only approved development dependency. Ask before adding another.
+- Keep the rules (time counting, triggers, settings) in one file with no `chrome.*` calls, and pass the current time in, so they can be tested without a browser.
+- Register event listeners at the top level of the background script, or the browser won't wake it for them.
+- Save the block's end time before doing anything else in a trigger.
+- Delete the cookies even if Twitter's logout request fails or hangs.
+- Never log or print cookie values or the `authorization` header.
 
 ## Traps
 
-- The service worker is killed after 30 seconds idle. Keep state in `chrome.storage`, never in module variables, and don't use `setTimeout` or `setInterval` for timing.
-- `tabs.onRemoved` doesn't include the URL. Look the tab up in the tracked IDs.
-- Without the `tabs` permission, non-X tabs have no `url`. For a tracked tab, that means it left X.
-- `declarativeNetRequest` can miss pages served by X's own service worker. Keep the `tabs.onUpdated` check.
-- The extension's own redirects to the blocked page look like leaving X. They must not start or extend a block.
-- One worker serves normal and incognito windows. Sweep every cookie store, and send incognito X tabs to `about:blank`, because `blocked.html` can't load there.
-- `reconcile()` must stay safe to run twice, and `blockedUntil` must be saved before any other step of a block.
+- The background script is stopped after 30 seconds idle. Don't keep state in variables or rely on `setTimeout`.
+- `tabs.onRemoved` gives no URL. Look the tab up in the saved list of Twitter tabs.
+- The extension's own redirect to the blocked page looks like leaving Twitter. It must not start or extend a block.
+- "Sign in with X" on other sites sends the tab to X and back. Those sign-in pages must not count as a Twitter tab.
+- Redirect rules can miss pages served by Twitter's own service worker. Check tabs directly too.
+- Extension pages can't load in incognito tabs, so blocked incognito tabs go to a blank page.
+- Twitter's logout request is undocumented. If logouts stop being confirmed, check it first.
 
 ## Testing safely
 
-- Use 1-minute settings. A block can't be cancelled from the UI. To end one in development, clear the extension's storage and its dynamic rules from the worker console.
-- Triggering the extension deletes real X cookies in that browser profile. Use a separate test profile.
-- Never print or log cookie values.
-- Keep browser tests in `e2e/`, named `*.spec.js`. `node --test` would run anything in `test/`.
-- Unit tests don't prove browser behaviour. Say which browser criteria in `SPEC.md` you checked and which you didn't.
+- Triggering the extension deletes real Twitter cookies. Use a separate browser profile.
+- Use 1-minute settings, because a block can't be cancelled.
+- Tests against a fake Twitter don't prove the real logout works. Say which checks ran on real Twitter and which didn't.
