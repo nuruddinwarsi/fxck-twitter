@@ -6,9 +6,19 @@ const MIN = 60_000;
 const running = () => rules.startSession(rules.initialState(), 0);
 
 test('matches Twitter hosts only', () => {
-  for (const url of ['https://x.com/home', 'https://twitter.com/', 'https://pro.x.com/'])
+  for (const url of [
+    'https://x.com/home',
+    'https://twitter.com/',
+    'https://pro.x.com/',
+  ])
     assert.equal(rules.isTwitterUrl(url), true, url);
-  for (const url of ['https://notx.com/', 'https://x.com.evil.com/', 'https://a.com/?u=x.com', 'about:blank', undefined])
+  for (const url of [
+    'https://notx.com/',
+    'https://x.com.evil.com/',
+    'https://a.com/?u=x.com',
+    'about:blank',
+    undefined,
+  ])
     assert.equal(rules.isTwitterUrl(url), false, String(url));
 });
 
@@ -19,8 +29,22 @@ test('classifies tabs', () => {
   assert.equal(rules.nextTabKind(null, home, false), 'twitter');
   assert.equal(rules.nextTabKind(null, home, true), null); // popup
   assert.equal(rules.nextTabKind(null, signIn, false), 'signin');
-  assert.equal(rules.nextTabKind(null, 'https://api.x.com/oauth/authenticate?oauth_token=1', false), 'signin');
-  assert.equal(rules.nextTabKind(null, 'https://api.twitter.com/oauth/authorize?oauth_token=1', false), 'signin');
+  assert.equal(
+    rules.nextTabKind(
+      null,
+      'https://api.x.com/oauth/authenticate?oauth_token=1',
+      false,
+    ),
+    'signin',
+  );
+  assert.equal(
+    rules.nextTabKind(
+      null,
+      'https://api.twitter.com/oauth/authorize?oauth_token=1',
+      false,
+    ),
+    'signin',
+  );
   assert.equal(rules.nextTabKind('signin', login, false), 'signin');
   assert.equal(rules.nextTabKind(null, login, false), 'twitter');
   assert.equal(rules.nextTabKind('signin', home, false), 'twitter');
@@ -30,7 +54,13 @@ test('classifies tabs', () => {
 
 test('a session copies the settings and starts once', () => {
   const state = running();
-  assert.deepEqual(state.session, { viewMinutes: 15, blockMinutes: 30, usedMs: 0, lastTickAt: 0, viewing: false });
+  assert.deepEqual(state.session, {
+    viewMinutes: 15,
+    blockMinutes: 30,
+    usedMs: 0,
+    lastTickAt: 0,
+    viewing: false,
+  });
   assert.equal(rules.startSession(state, 5_000), state);
   const blocked = rules.startBlock(state, 0);
   assert.equal(rules.startSession(blocked, 1), blocked);
@@ -62,9 +92,18 @@ test('a block lasts exactly the session block length and cannot be moved', () =>
 test('settings are validated, locked in a block, and wait for the next session', () => {
   const ok = { viewMinutes: 20, blockMinutes: 60 };
   for (const bad of [0, 181, 1.5, NaN, '', '20', null])
-    assert.notEqual(rules.saveSettings(rules.initialState(), { ...ok, viewMinutes: bad }).error, null, String(bad));
+    assert.notEqual(
+      rules.saveSettings(rules.initialState(), { ...ok, viewMinutes: bad })
+        .error,
+      null,
+      String(bad),
+    );
   for (const bad of [0, 1441])
-    assert.notEqual(rules.saveSettings(rules.initialState(), { ...ok, blockMinutes: bad }).error, null);
+    assert.notEqual(
+      rules.saveSettings(rules.initialState(), { ...ok, blockMinutes: bad })
+        .error,
+      null,
+    );
   const saved = rules.saveSettings(running(), ok);
   assert.equal(saved.error, null);
   assert.deepEqual(saved.state.settings, ok);

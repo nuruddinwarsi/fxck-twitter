@@ -4,7 +4,8 @@ const shows = (page, text) => expect(page.getByText(text)).toBeVisible();
 const viewing = (page) => page.getByLabel('Viewing time');
 const block = (page) => page.getByLabel('Block length');
 const save = (page) => page.getByRole('button', { name: 'Save' });
-const openSettings = (app) => app.open(`chrome-extension://${app.extensionId}/src/settings.html`);
+const openSettings = (app) =>
+  app.open(`chrome-extension://${app.extensionId}/src/settings.html`);
 
 test('shows defaults and saves', async ({ app }) => {
   const page = await openSettings(app);
@@ -41,11 +42,19 @@ test('locked during a block', async ({ app }) => {
   await app.startTestBlock(60_000);
   const page = await openSettings(app);
   await shows(page, 'Settings are locked during a block.');
-  for (const control of [viewing(page), block(page), save(page)]) await expect(control).toBeDisabled();
+  for (const control of [viewing(page), block(page), save(page)])
+    await expect(control).toBeDisabled();
   const answer = await app.helper.evaluate(() =>
-    chrome.runtime.sendMessage({ type: 'saveSettings', settings: { viewMinutes: 20, blockMinutes: 60 } }));
+    chrome.runtime.sendMessage({
+      type: 'saveSettings',
+      settings: { viewMinutes: 20, blockMinutes: 60 },
+    }),
+  );
   expect(answer.error).toBeTruthy();
-  expect((await app.getView()).settings).toEqual({ viewMinutes: 15, blockMinutes: 30 });
+  expect((await app.getView()).settings).toEqual({
+    viewMinutes: 15,
+    blockMinutes: 30,
+  });
 });
 
 test('unlocks when the block ends', async ({ app }) => {
@@ -57,7 +66,9 @@ test('unlocks when the block ends', async ({ app }) => {
 
 test('changes wait for the next session', async ({ app }) => {
   await app.logIn();
-  await expect.poll(async () => (await app.readState())?.session ?? null).not.toBeNull();
+  await expect
+    .poll(async () => (await app.readState())?.session ?? null)
+    .not.toBeNull();
   const page = await openSettings(app);
   await viewing(page).fill('20');
   await save(page).click();
@@ -88,6 +99,8 @@ test('explains incognito', async ({ app }) => {
 
 test('opens from the icon', async ({ app }) => {
   const opened = app.context.waitForEvent('page');
-  await app.context.serviceWorkers()[0].evaluate(() => chrome.action.onClicked.dispatch({}));
+  await app.context
+    .serviceWorkers()[0]
+    .evaluate(() => chrome.action.onClicked.dispatch({}));
   await expect(await opened).toHaveURL(/\/src\/settings\.html$/);
 });

@@ -35,7 +35,11 @@ export async function deleteCookies() {
   for (const storeId of new Set([NORMAL_STORE, ...open])) {
     for (const domain of DOMAINS) {
       // An empty partitionKey also returns partitioned cookies.
-      const cookies = await chrome.cookies.getAll({ domain, storeId, partitionKey: {} });
+      const cookies = await chrome.cookies.getAll({
+        domain,
+        storeId,
+        partitionKey: {},
+      });
       await Promise.all(cookies.map(remove));
     }
   }

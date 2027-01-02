@@ -84,9 +84,9 @@ Opening Twitter shows this page instead:
 
 ### Settings
 
-| Setting | Default | Allowed _(call)_ |
-|---|---|---|
-| Viewing time | 15 minutes | whole number, 1 to 180 |
+| Setting      | Default    | Allowed _(call)_        |
+| ------------ | ---------- | ----------------------- |
+| Viewing time | 15 minutes | whole number, 1 to 180  |
 | Block length | 30 minutes | whole number, 1 to 1440 |
 
 - The page has the two numbers and a Save button. It opens from the extension's icon _(call)_.
@@ -103,25 +103,25 @@ Opening Twitter shows this page instead:
 
 ### Edge cases
 
-| Case | Result |
-|---|---|
-| Moving a tab to another window, reloading, or going between Twitter pages | Nothing |
-| `twitter.com` redirecting to `x.com` | Nothing |
-| A link opening in a new tab | Nothing, because the Twitter tab is still open |
-| A link opening in the same tab | Trigger |
-| Closing a Twitter tab while logged out of Twitter | Trigger |
-| Quitting or crashing with Twitter open | Handled at next launch. The block counts from when Twitter was last seen open, so it may already be over. The logout still happens, and any restored Twitter tabs reload _(call)_ |
-| Using "Sign in with X" on another site, in the same tab | Nothing. During a block it doesn't work, because all of Twitter is blocked |
-| Installing the extension with Twitter already open | A session starts then |
-| Several Twitter accounts logged in | All are logged out of this browser. Twitter may end only the active account's session on its side |
+| Case                                                                      | Result                                                                                                                                                                            |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Moving a tab to another window, reloading, or going between Twitter pages | Nothing                                                                                                                                                                           |
+| `twitter.com` redirecting to `x.com`                                      | Nothing                                                                                                                                                                           |
+| A link opening in a new tab                                               | Nothing, because the Twitter tab is still open                                                                                                                                    |
+| A link opening in the same tab                                            | Trigger                                                                                                                                                                           |
+| Closing a Twitter tab while logged out of Twitter                         | Trigger                                                                                                                                                                           |
+| Quitting or crashing with Twitter open                                    | Handled at next launch. The block counts from when Twitter was last seen open, so it may already be over. The logout still happens, and any restored Twitter tabs reload _(call)_ |
+| Using "Sign in with X" on another site, in the same tab                   | Nothing. During a block it doesn't work, because all of Twitter is blocked                                                                                                        |
+| Installing the extension with Twitter already open                        | A session starts then                                                                                                                                                             |
+| Several Twitter accounts logged in                                        | All are logged out of this browser. Twitter may end only the active account's session on its side                                                                                 |
 
 ## Approaches considered
 
-| Approach | Trade-off |
-|---|---|
-| 1. Background script deletes the cookies and redirects Twitter | Fewest things to break, but Twitter isn't told, so old sessions stay in the account's session list |
-| **2. The same, plus the request Twitter's own "Log out" button sends. Picked by the owner** | Also ends the session on Twitter's side. The request is undocumented and can change without notice |
-| 3. A script inside the Twitter page | Can show a countdown on the page, but breaks with redesigns and stops when its tab closes, which is when it's needed |
+| Approach                                                                                    | Trade-off                                                                                                            |
+| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| 1. Background script deletes the cookies and redirects Twitter                              | Fewest things to break, but Twitter isn't told, so old sessions stay in the account's session list                   |
+| **2. The same, plus the request Twitter's own "Log out" button sends. Picked by the owner** | Also ends the session on Twitter's side. The request is undocumented and can change without notice                   |
+| 3. A script inside the Twitter page                                                         | Can show a countdown on the page, but breaks with redesigns and stops when its tab closes, which is when it's needed |
 
 Approach 1 was recommended. The owner chose 2, so the logout request is a requirement. Deleting the cookies is the fallback for when it fails, not a replacement for building it.
 
@@ -129,16 +129,16 @@ Approach 1 was recommended. The owner chose 2, so the logout request is a requir
 
 Manifest V3, plain JavaScript modules, no build step, no runtime dependencies, loaded unpacked _(call)_. It must work in Chrome and Brave, which are both installed on the owner's Mac.
 
-| Fact | What it means here |
-|---|---|
+| Fact                                                                                                                                                                          | What it means here                                                                                                                      |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | The background script stops after 30 seconds idle and loses its variables ([source](https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle)) | Keep all state in extension storage. Every step must be safe to repeat, so a half-finished trigger completes when the script next wakes |
-| A closed tab's event gives its ID, not its address ([source](https://developer.chrome.com/docs/extensions/reference/api/tabs)) | Keep a list of open Twitter tabs |
-| Access to Twitter's sites is enough to read those tabs' addresses ([same source](https://developer.chrome.com/docs/extensions/reference/api/tabs)) | Don't ask for the broad `tabs` permission. A tracked tab whose address is hidden has left Twitter |
-| Redirect rules don't affect pages produced by a service worker ([source](https://developer.chrome.com/docs/extensions/reference/api/declarativeNetRequest)) | Twitter may have one, so also check tabs directly during a block |
-| Dynamic rules survive a restart, session rules don't (same source) | Use a dynamic rule |
-| Alarms can be lost or delayed, and don't wake a sleeping computer ([source](https://developer.chrome.com/docs/extensions/reference/api/alarms)) | Recreate them on start. Saved times decide, not alarms |
-| The cookies API skips partitioned cookies by default ([source](https://developer.chrome.com/docs/extensions/reference/api/cookies)) | Ask for them explicitly |
-| Extension pages can't load in incognito tabs in the default mode ([source](https://developer.chrome.com/docs/extensions/reference/manifest/incognito)) | Use the blank-page fallback. Stay in the default mode so there is one copy of the script |
+| A closed tab's event gives its ID, not its address ([source](https://developer.chrome.com/docs/extensions/reference/api/tabs))                                                | Keep a list of open Twitter tabs                                                                                                        |
+| Access to Twitter's sites is enough to read those tabs' addresses ([same source](https://developer.chrome.com/docs/extensions/reference/api/tabs))                            | Don't ask for the broad `tabs` permission. A tracked tab whose address is hidden has left Twitter                                       |
+| Redirect rules don't affect pages produced by a service worker ([source](https://developer.chrome.com/docs/extensions/reference/api/declarativeNetRequest))                   | Twitter may have one, so also check tabs directly during a block                                                                        |
+| Dynamic rules survive a restart, session rules don't (same source)                                                                                                            | Use a dynamic rule                                                                                                                      |
+| Alarms can be lost or delayed, and don't wake a sleeping computer ([source](https://developer.chrome.com/docs/extensions/reference/api/alarms))                               | Recreate them on start. Saved times decide, not alarms                                                                                  |
+| The cookies API skips partitioned cookies by default ([source](https://developer.chrome.com/docs/extensions/reference/api/cookies))                                           | Ask for them explicitly                                                                                                                 |
+| Extension pages can't load in incognito tabs in the default mode ([source](https://developer.chrome.com/docs/extensions/reference/manifest/incognito))                        | Use the blank-page fallback. Stay in the default mode so there is one copy of the script                                                |
 
 ### The logout request
 

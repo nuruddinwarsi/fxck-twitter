@@ -16,7 +16,10 @@ const BLOCKED_PAGE = '/src/blocked.html';
 const BLOCK_RULE = {
   id: 1,
   action: { type: 'redirect', redirect: { extensionPath: BLOCKED_PAGE } },
-  condition: { requestDomains: ['x.com', 'twitter.com'], resourceTypes: ['main_frame'] },
+  condition: {
+    requestDomains: ['x.com', 'twitter.com'],
+    resourceTypes: ['main_frame'],
+  },
 };
 
 // Handlers run one at a time, so none of them works from an outdated state.
@@ -61,7 +64,11 @@ async function recoverSession() {
 
 async function tabKind(previous, tab) {
   const needsWindow = previous !== 'twitter' && isTwitterUrl(tab.url);
-  return nextTabKind(previous, tab.url, needsWindow && (await isPopup(tab.windowId)));
+  return nextTabKind(
+    previous,
+    tab.url,
+    needsWindow && (await isPopup(tab.windowId)),
+  );
 }
 
 async function isPopup(windowId) {
@@ -104,7 +111,10 @@ async function reconcile() {
   await chrome.action.setBadgeText({ text: '' });
   await stopTimer();
   if (Date.now() < block.until) {
-    await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: [BLOCK_RULE.id], addRules: [BLOCK_RULE] });
+    await chrome.declarativeNetRequest.updateDynamicRules({
+      removeRuleIds: [BLOCK_RULE.id],
+      addRules: [BLOCK_RULE],
+    });
     await sendTabsAway();
     await chrome.alarms.create('block-end', { when: block.until });
     await finishLogout();
@@ -118,13 +128,15 @@ async function reconcile() {
   // Tabs still on Twitter are added again when they reload below.
   await saveTabs({});
   await saveState({ ...(await loadState()), block: null });
-  for (const tab of await twitterTabs()) await ignoreClosedTab(chrome.tabs.reload(tab.id));
+  for (const tab of await twitterTabs())
+    await ignoreClosedTab(chrome.tabs.reload(tab.id));
 }
 
 // Adds the viewing time since the last call, and ends the session if it ran out.
 async function countTime() {
   let state = await loadState();
-  if (Object.values(await loadTabs()).includes('twitter')) state = startSession(state, Date.now());
+  if (Object.values(await loadTabs()).includes('twitter'))
+    state = startSession(state, Date.now());
   if (!state.session) return stopTimer();
 
   const viewing = await isViewing();
@@ -136,7 +148,8 @@ async function countTime() {
 
   // `limit` ends the session on time. `tick` saves the time used so far, and is
   // the backup if `limit` is lost.
-  if (!(await chrome.alarms.get('tick'))) await chrome.alarms.create('tick', { periodInMinutes: 0.5 });
+  if (!(await chrome.alarms.get('tick')))
+    await chrome.alarms.create('tick', { periodInMinutes: 0.5 });
   if (viewing) await chrome.alarms.create('limit', { when: now + remaining });
   else await chrome.alarms.clear('limit');
   await chrome.action.setBadgeText({ text: badgeText(state) });
@@ -160,11 +173,20 @@ async function finishLogout() {
   await deleteCookies();
   const state = await loadState();
   const lastLogout =
-    result === 'not-logged-in' ? state.lastLogout : { at: Date.now(), confirmed: result === 'confirmed' };
-  await saveState({ ...state, block: { ...state.block, loginEnded: true }, lastLogout });
+    result === 'not-logged-in'
+      ? state.lastLogout
+      : { at: Date.now(), confirmed: result === 'confirmed' };
+  await saveState({
+    ...state,
+    block: { ...state.block, loginEnded: true },
+    lastLogout,
+  });
 }
 
-const allowTwitter = () => chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: [BLOCK_RULE.id] });
+const allowTwitter = () =>
+  chrome.declarativeNetRequest.updateDynamicRules({
+    removeRuleIds: [BLOCK_RULE.id],
+  });
 
 const twitterTabs = () => chrome.tabs.query({ url: TWITTER_PAGES });
 
@@ -172,12 +194,18 @@ const twitterTabs = () => chrome.tabs.query({ url: TWITTER_PAGES });
 // pages served by Twitter's own service worker.
 async function sendTabsAway() {
   for (const tab of await twitterTabs()) {
-    const url = tab.incognito ? 'about:blank' : chrome.runtime.getURL(BLOCKED_PAGE);
+    const url = tab.incognito
+      ? 'about:blank'
+      : chrome.runtime.getURL(BLOCKED_PAGE);
     // Unloading the page first skips its "Leave site?" prompt, where Cancel
     // would keep Twitter open. A tab that is still loading may already be on its
     // way out, and unloading it again would cancel that.
-    const unloaded = tab.status === 'complete' && (await ignoreClosedTab(chrome.tabs.discard(tab.id)));
-    await ignoreClosedTab(chrome.tabs.update(unloaded ? unloaded.id : tab.id, { url }));
+    const unloaded =
+      tab.status === 'complete' &&
+      (await ignoreClosedTab(chrome.tabs.discard(tab.id)));
+    await ignoreClosedTab(
+      chrome.tabs.update(unloaded ? unloaded.id : tab.id, { url }),
+    );
   }
 }
 
@@ -220,11 +248,14 @@ chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
   clearIncognitoError(tabId, tab);
   enqueue(() => trackTab(tabId, tab));
 });
-chrome.tabs.onRemoved.addListener((tabId) => enqueue(() => trackTab(tabId, null)));
+chrome.tabs.onRemoved.addListener((tabId) =>
+  enqueue(() => trackTab(tabId, null)),
+);
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === 'getView') enqueue(getView).then(sendResponse);
-  else if (message.type === 'saveSettings') enqueue(() => changeSettings(message.settings)).then(sendResponse);
+  else if (message.type === 'saveSettings')
+    enqueue(() => changeSettings(message.settings)).then(sendResponse);
   else return;
   return true; // the answer comes later
 });
@@ -235,10 +266,13 @@ chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage());
 // request needs it, and it may be needed when no Twitter page is open.
 chrome.webRequest.onBeforeSendHeaders.addListener(
   async ({ requestHeaders }) => {
-    const value = requestHeaders.find(({ name }) => name.toLowerCase() === 'authorization')?.value;
+    const value = requestHeaders.find(
+      ({ name }) => name.toLowerCase() === 'authorization',
+    )?.value;
     if (!value?.startsWith('Bearer ')) return;
     const { authorization } = await chrome.storage.local.get('authorization');
-    if (value !== authorization) await chrome.storage.local.set({ authorization: value });
+    if (value !== authorization)
+      await chrome.storage.local.set({ authorization: value });
   },
   { urls: ['https://*.x.com/*'] },
   ['requestHeaders', 'extraHeaders'],

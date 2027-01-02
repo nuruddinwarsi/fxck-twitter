@@ -17,14 +17,35 @@ self.addEventListener('fetch', (e) => {
   if (new URL(e.request.url).pathname === '/home') e.respondWith(caches.match('/home'));
 });`;
 
-const html = (body) => `<!doctype html><meta charset="utf-8"><body>${body}</body>`;
+const html = (body) =>
+  `<!doctype html><meta charset="utf-8"><body>${body}</body>`;
 const HOME = `<h1>Twitter home</h1><a href="https://other.test/" target="_blank">New tab link</a><script>fetch('/i/api/ping', { headers: { authorization: 'Bearer fake' } });</script>`;
 
 function certificate() {
   const dir = mkdtempSync(join(tmpdir(), 'fake-twitter-'));
-  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=x.com',
-    '-keyout', join(dir, 'key'), '-out', join(dir, 'cert')], { stdio: 'ignore' });
-  const files = { key: readFileSync(join(dir, 'key')), cert: readFileSync(join(dir, 'cert')) };
+  execFileSync(
+    'openssl',
+    [
+      'req',
+      '-x509',
+      '-newkey',
+      'rsa:2048',
+      '-nodes',
+      '-days',
+      '2',
+      '-subj',
+      '/CN=x.com',
+      '-keyout',
+      join(dir, 'key'),
+      '-out',
+      join(dir, 'cert'),
+    ],
+    { stdio: 'ignore' },
+  );
+  const files = {
+    key: readFileSync(join(dir, 'key')),
+    cert: readFileSync(join(dir, 'cert')),
+  };
   rmSync(dir, { recursive: true });
   return files;
 }
@@ -36,26 +57,50 @@ export async function startFakeTwitter() {
     const host = req.headers.host;
     const { pathname } = new URL(req.url, `https://${host}`);
     const cookie = req.headers.cookie ?? '';
-    const send = (status, type, body, headers = {}) => res.writeHead(status, { 'content-type': type, ...headers }).end(body);
+    const send = (status, type, body, headers = {}) =>
+      res.writeHead(status, { 'content-type': type, ...headers }).end(body);
     fake.requests.push({ host, pathname, cookie });
 
-    if (host === 'api.x.com' && pathname === '/1.1/account/logout.json' && req.method === 'POST') {
-      fake.logouts.push({ cookie, csrf: req.headers['x-csrf-token'], authorization: req.headers.authorization });
+    if (
+      host === 'api.x.com' &&
+      pathname === '/1.1/account/logout.json' &&
+      req.method === 'POST'
+    ) {
+      fake.logouts.push({
+        cookie,
+        csrf: req.headers['x-csrf-token'],
+        authorization: req.headers.authorization,
+      });
       if (fake.logoutMode === 'hang') return;
-      return send(fake.logoutMode === 'ok' ? 200 : 403, 'application/json', '{}');
+      return send(
+        fake.logoutMode === 'ok' ? 200 : 403,
+        'application/json',
+        '{}',
+      );
     }
     if (host === 'other.test')
-      return send(200, 'text/html', html('<h1>Other site</h1><a href="https://x.com/home">Twitter link</a>'));
+      return send(
+        200,
+        'text/html',
+        html(
+          '<h1>Other site</h1><a href="https://x.com/home">Twitter link</a>',
+        ),
+      );
     if (host === 'twitter.com')
       return send(302, 'text/plain', '', {
         location: `https://x.com${pathname === '/' ? '/home' : pathname}`,
         'set-cookie': 'guest_id=1; Domain=.twitter.com; Path=/; Secure',
       });
-    if (pathname === '/sw.js') return send(200, 'text/javascript', SERVICE_WORKER);
+    if (pathname === '/sw.js')
+      return send(200, 'text/javascript', SERVICE_WORKER);
     if (pathname === '/register-sw')
-      return send(200, 'text/html', html(`<script>
+      return send(
+        200,
+        'text/html',
+        html(`<script>
         navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then(() => { document.title = 'ready'; });
-      </script>`));
+      </script>`),
+      );
     if (pathname === '/home' && !cookie.includes('auth_token=')) {
       fake.ct0 = randomUUID();
       return send(200, 'text/html', html(HOME), {

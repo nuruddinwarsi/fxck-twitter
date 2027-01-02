@@ -1,7 +1,8 @@
 import { test, expect } from './fixtures.js';
 
 const HOME = 'https://x.com/home';
-const badge = (app) => app.helper.evaluate(() => chrome.action.getBadgeText({}));
+const badge = (app) =>
+  app.helper.evaluate(() => chrome.action.getBadgeText({}));
 
 // Leaves Twitter open behind the helper page, with a 1-minute session that has used no time.
 async function startShortSession(app) {
@@ -10,13 +11,17 @@ async function startShortSession(app) {
   await app.helper.waitForTimeout(500);
   await app.getView();
   const { session } = await app.readState();
-  await app.patchState({ session: { ...session, viewMinutes: 1, usedMs: 0, viewing: false } });
+  await app.patchState({
+    session: { ...session, viewMinutes: 1, usedMs: 0, viewing: false },
+  });
   return page;
 }
 
 async function secondsUntilBlock(app) {
   const started = Date.now();
-  await expect.poll(async () => (await app.readState()).block, { timeout: 95_000 }).not.toBeNull();
+  await expect
+    .poll(async () => (await app.readState()).block, { timeout: 95_000 })
+    .not.toBeNull();
   return (Date.now() - started) / 1000;
 }
 
@@ -47,7 +52,9 @@ test('switching away saves the time used', async ({ app }) => {
   await page.bringToFront();
   await app.helper.waitForTimeout(5_000);
   await app.helper.bringToFront();
-  await expect.poll(async () => (await app.readState()).session.viewing).toBe(false);
+  await expect
+    .poll(async () => (await app.readState()).session.viewing)
+    .toBe(false);
   const { usedMs } = (await app.readState()).session;
   expect(usedMs).toBeGreaterThan(4_000);
   expect(usedMs).toBeLessThan(7_000);

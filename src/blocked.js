@@ -5,7 +5,9 @@ const countdown = document.getElementById('countdown');
 const note = document.getElementById('note');
 
 async function show() {
-  const { blockedUntil } = await chrome.runtime.sendMessage({ type: 'getView' });
+  const { blockedUntil } = await chrome.runtime.sendMessage({
+    type: 'getView',
+  });
   if (blockedUntil === null) {
     document.title = 'The block is over';
     title.textContent = 'The block is over. You can open Twitter again.';
@@ -14,7 +16,10 @@ async function show() {
     return;
   }
 
-  const end = new Date(blockedUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const end = new Date(blockedUntil).toLocaleTimeString([], {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
   note.textContent = `You can log in again at ${end}`;
   const update = () => {
     const left = blockedUntil - Date.now();

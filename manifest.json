@@ -4,10 +4,19 @@
   "version": "1.0",
   "description": "Logs you out of Twitter and blocks it for a while when your time is up or you leave.",
   "minimum_chrome_version": "120",
-  "permissions": ["alarms", "cookies", "declarativeNetRequestWithHostAccess", "idle", "storage", "webRequest"],
+  "permissions": [
+    "alarms",
+    "cookies",
+    "declarativeNetRequestWithHostAccess",
+    "idle",
+    "storage",
+    "webRequest"
+  ],
   "host_permissions": ["*://*.x.com/*", "*://*.twitter.com/*"],
   "background": { "service_worker": "src/background.js", "type": "module" },
   "action": {},
   "options_ui": { "page": "src/settings.html", "open_in_tab": true },
-  "web_accessible_resources": [{ "resources": ["src/blocked.html"], "matches": ["<all_urls>"] }]
+  "web_accessible_resources": [
+    { "resources": ["src/blocked.html"], "matches": ["<all_urls>"] }
+  ]
 }

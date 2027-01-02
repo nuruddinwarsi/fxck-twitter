@@ -34,16 +34,26 @@ test("blocks pages from Twitter's service worker", async ({ app }) => {
 test('a "Leave site?" prompt can not keep Twitter open', async ({ app }) => {
   const page = await app.logIn();
   page.on('dialog', (dialog) => dialog.dismiss().catch(() => {})); // "Cancel" stays on the page
-  await page.evaluate(() => window.addEventListener('beforeunload', (e) => e.preventDefault()));
+  await page.evaluate(() =>
+    window.addEventListener('beforeunload', (e) => e.preventDefault()),
+  );
   await page.getByText('Twitter home').click(); // the browser only asks after a click
   await app.startTestBlock(60_000);
-  const twitterTabs = () => app.helper.evaluate(async () => (await chrome.tabs.query({ url: 'https://x.com/*' })).length);
+  const twitterTabs = () =>
+    app.helper.evaluate(
+      async () => (await chrome.tabs.query({ url: 'https://x.com/*' })).length,
+    );
   await expect.poll(twitterTabs).toBe(0);
 });
 
 test('deletes all cookies and confirms the logout', async ({ app, fake }) => {
   await app.logIn();
-  expect((await app.cookies()).sort()).toEqual(['.twitter.com guest_id', '.x.com auth_token', '.x.com ct0', 'x.com embedded']);
+  expect((await app.cookies()).sort()).toEqual([
+    '.twitter.com guest_id',
+    '.x.com auth_token',
+    '.x.com ct0',
+    'x.com embedded',
+  ]);
 
   await app.startTestBlock(60_000);
   expect(fake.logouts).toHaveLength(1);
@@ -55,7 +65,10 @@ test('deletes all cookies and confirms the logout', async ({ app, fake }) => {
 });
 
 for (const mode of ['fail', 'hang']) {
-  test(`a logout that answers "${mode}" still deletes cookies`, async ({ app, fake }) => {
+  test(`a logout that answers "${mode}" still deletes cookies`, async ({
+    app,
+    fake,
+  }) => {
     await app.logIn();
     fake.logoutMode = mode;
     const started = Date.now();
@@ -104,11 +117,16 @@ test('ends on time', async ({ app, fake }) => {
   const twitter = await app.logIn();
   await app.startTestBlock(3_000);
   const page = await app.expectBlocked(twitter);
-  await expect(page.getByText('The block is over. You can open Twitter again.')).toBeVisible({ timeout: 5_000 });
+  await expect(
+    page.getByText('The block is over. You can open Twitter again.'),
+  ).toBeVisible({ timeout: 5_000 });
 
   fake.requests.length = 0;
   await shows(await app.open(HOME), 'Twitter home');
-  expect(fake.requests.find((r) => r.host === 'x.com' && r.pathname === '/home').cookie).toBe('');
+  expect(
+    fake.requests.find((r) => r.host === 'x.com' && r.pathname === '/home')
+      .cookie,
+  ).toBe('');
 });
 
 test('countdown page', async ({ app }) => {

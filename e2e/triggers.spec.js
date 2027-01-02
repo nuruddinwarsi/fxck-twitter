@@ -5,8 +5,14 @@ const HOME = 'https://x.com/home';
 const SIGN_IN = 'https://x.com/i/oauth2/authorize?client_id=1';
 const shows = (page, text) => expect(page.getByText(text)).toBeVisible();
 
-const expectBlock = (app) => expect.poll(async () => (await app.readState())?.block ?? null).not.toBeNull();
-const expectSession = (app) => expect.poll(async () => (await app.readState())?.session ?? null).not.toBeNull();
+const expectBlock = (app) =>
+  expect
+    .poll(async () => (await app.readState())?.block ?? null)
+    .not.toBeNull();
+const expectSession = (app) =>
+  expect
+    .poll(async () => (await app.readState())?.session ?? null)
+    .not.toBeNull();
 
 // Gives late events time to arrive, then waits for the background script to handle them.
 async function settle(app) {
@@ -27,7 +33,10 @@ test('closing one of two tabs blocks the other', async ({ app }) => {
   await app.expectBlocked(second);
 });
 
-test('closing a window with two tabs makes one block', async ({ app, fake }) => {
+test('closing a window with two tabs makes one block', async ({
+  app,
+  fake,
+}) => {
   const first = await logInAndStart(app);
   await app.open('https://x.com/explore');
   await settle(app);
@@ -61,10 +70,14 @@ test('closing while logged out blocks', async ({ app }) => {
 });
 
 // On a Mac the browser keeps running with no windows, and then lists no cookie stores.
-test('closing the last window deletes the cookies even if the logout fails', async ({ app, fake }) => {
+test('closing the last window deletes the cookies even if the logout fails', async ({
+  app,
+  fake,
+}) => {
   fake.logoutMode = 'fail';
   const page = await logInAndStart(app);
-  for (const other of app.context.pages()) if (other !== page) await other.close();
+  for (const other of app.context.pages())
+    if (other !== page) await other.close();
   await page.close();
   await expect.poll(() => fake.logouts.length).toBe(1);
   await new Promise((resolve) => setTimeout(resolve, 1_000));
@@ -103,7 +116,12 @@ test('harmless moves do nothing', async ({ app }) => {
 
 test('sign in with X does nothing', async ({ app }) => {
   const page = await app.open('https://other.test/');
-  for (const url of [SIGN_IN, 'https://x.com/i/flow/login', SIGN_IN, 'https://other.test/']) {
+  for (const url of [
+    SIGN_IN,
+    'https://x.com/i/flow/login',
+    SIGN_IN,
+    'https://other.test/',
+  ]) {
     await page.goto(url);
     await settle(app);
     const state = await app.readState();
@@ -124,7 +142,10 @@ test('browsing on from a sign-in page counts', async ({ app }) => {
 test('closing a popup does nothing', async ({ app }) => {
   const other = await app.open('https://other.test/');
   const opened = app.context.waitForEvent('page');
-  await other.evaluate(() => void window.open('https://x.com/intent/post', '', 'width=400,height=400'));
+  await other.evaluate(
+    () =>
+      void window.open('https://x.com/intent/post', '', 'width=400,height=400'),
+  );
   const popup = await opened;
   await shows(popup, 'Twitter /intent/post');
   await settle(app);
@@ -149,7 +170,9 @@ test('a tab the browser put to sleep still counts', async ({ app }) => {
   await expectBlock(app);
 });
 
-test('installing with Twitter already open starts a session', async ({ app }) => {
+test('installing with Twitter already open starts a session', async ({
+  app,
+}) => {
   await app.logIn();
   await settle(app);
   await app.helper.evaluate(async () => {
@@ -169,7 +192,10 @@ test('quitting with Twitter open', async ({ app, fake }) => {
   await app.restart();
   await expectBlock(app);
   const from = (await app.readState()).block.until - 30 * MINUTE;
-  const nearest = Math.min(Math.abs(from - lastTickAt), Math.abs(from - closedAt));
+  const nearest = Math.min(
+    Math.abs(from - lastTickAt),
+    Math.abs(from - closedAt),
+  );
   expect(nearest).toBeLessThan(2_000);
   await expect.poll(() => app.cookies()).toEqual([]);
   expect(fake.logouts).toHaveLength(1);
@@ -181,7 +207,9 @@ test('quitting long ago', async ({ app, fake }) => {
   await app.helper.waitForTimeout(1_000);
   // Last, because any tab event updates lastTickAt.
   const { session } = await app.readState();
-  await app.patchState({ session: { ...session, lastTickAt: Date.now() - 60 * MINUTE } });
+  await app.patchState({
+    session: { ...session, lastTickAt: Date.now() - 60 * MINUTE },
+  });
   await app.crash();
   await app.launch();
 
@@ -193,9 +221,13 @@ test('quitting long ago', async ({ app, fake }) => {
 });
 
 // The browser can stop the script after the block is saved but before the tab list is cleared.
-test('a closed tab left in the list starts no session after the block', async ({ app }) => {
+test('a closed tab left in the list starts no session after the block', async ({
+  app,
+}) => {
   await app.startTestBlock(1_000);
-  await app.helper.evaluate(() => chrome.storage.session.set({ tabs: { 999999: 'twitter' } }));
+  await app.helper.evaluate(() =>
+    chrome.storage.session.set({ tabs: { 999999: 'twitter' } }),
+  );
   await expect.poll(async () => (await app.readState()).block).toBeNull();
   await app.getView();
   expect((await app.readState()).session).toBeNull();

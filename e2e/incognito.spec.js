@@ -4,7 +4,10 @@ const HOME = 'https://x.com/home';
 
 async function openIncognito(app, url) {
   const opened = app.context.waitForEvent('page');
-  await app.helper.evaluate((url) => chrome.windows.create({ incognito: true, url }), url);
+  await app.helper.evaluate(
+    (url) => chrome.windows.create({ incognito: true, url }),
+    url,
+  );
   return opened;
 }
 
@@ -12,12 +15,21 @@ async function openIncognito(app, url) {
 const cookieCounts = (app) =>
   app.helper.evaluate(async () => {
     const stores = await chrome.cookies.getAllCookieStores();
-    const lists = await Promise.all(stores.map(({ id }) => chrome.cookies.getAll({ storeId: id, partitionKey: {} })));
+    const lists = await Promise.all(
+      stores.map(({ id }) =>
+        chrome.cookies.getAll({ storeId: id, partitionKey: {} }),
+      ),
+    );
     return lists.map((list) => list.length);
   });
 
 const incognitoTwitterTabs = (app) =>
-  app.helper.evaluate(async () => (await chrome.tabs.query({ url: 'https://x.com/*' })).filter((t) => t.incognito).length);
+  app.helper.evaluate(
+    async () =>
+      (await chrome.tabs.query({ url: 'https://x.com/*' })).filter(
+        (t) => t.incognito,
+      ).length,
+  );
 
 async function logInToBoth(app) {
   const normal = await app.logIn();
@@ -31,7 +43,9 @@ async function logInToBoth(app) {
 
 test.beforeEach(({ app }) => app.allowIncognito());
 
-test('closing a normal tab blocks and logs out incognito too', async ({ app }) => {
+test('closing a normal tab blocks and logs out incognito too', async ({
+  app,
+}) => {
   const { normal, incognito } = await logInToBoth(app);
   await normal.close();
   await expect.poll(() => app.currentPage(incognito).url()).toBe('about:blank');
@@ -45,7 +59,10 @@ test('closing an incognito tab blocks the normal one', async ({ app }) => {
   await app.expectBlocked(normal);
 });
 
-test('incognito tabs go to a blank page during a block', async ({ app, fake }) => {
+test('incognito tabs go to a blank page during a block', async ({
+  app,
+  fake,
+}) => {
   await app.startTestBlock(60_000);
   fake.requests.length = 0;
   const incognito = await openIncognito(app, HOME);

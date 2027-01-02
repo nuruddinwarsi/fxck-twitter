@@ -35,16 +35,16 @@ Each has a test in the task named.
 
 ## Files
 
-| File | Responsibility |
-|---|---|
-| `manifest.json` | Permissions and entry points |
-| `src/rules.js` | Pure decisions. No `chrome.*` |
-| `src/logout.js` | The logout request and cookie deletion |
-| `src/background.js` | Events, queue, saved state, `reconcile()` |
-| `src/blocked.html`, `src/blocked.js` | Countdown page |
-| `src/settings.html`, `src/settings.js` | Settings page |
-| `test/rules.test.js` | Unit tests |
-| `e2e/fake-twitter.js`, `e2e/fixtures.js`, `e2e/*.spec.js` | Browser tests |
+| File                                                      | Responsibility                            |
+| --------------------------------------------------------- | ----------------------------------------- |
+| `manifest.json`                                           | Permissions and entry points              |
+| `src/rules.js`                                            | Pure decisions. No `chrome.*`             |
+| `src/logout.js`                                           | The logout request and cookie deletion    |
+| `src/background.js`                                       | Events, queue, saved state, `reconcile()` |
+| `src/blocked.html`, `src/blocked.js`                      | Countdown page                            |
+| `src/settings.html`, `src/settings.js`                    | Settings page                             |
+| `test/rules.test.js`                                      | Unit tests                                |
+| `e2e/fake-twitter.js`, `e2e/fixtures.js`, `e2e/*.spec.js` | Browser tests                             |
 
 ## Saved state
 
@@ -70,10 +70,12 @@ Each has a test in the task named.
 Needs the owner: they log in, and the login is ended. **If this fails, stop and ask them. Don't start Task 2.**
 
 **Files:**
+
 - Create (outside the repo, throwaway): `/tmp/logout-check/manifest.json`, `/tmp/logout-check/background.js`
 - Modify: the spec's "The logout request" section
 
 **Interfaces:**
+
 - Produces, recorded in the spec: the request's address, method, body and header names, and whether the `Origin` header must be rewritten. Task 3 uses these.
 
 - [ ] **Step 1: Record the real request.** The owner logs in to Twitter in a new, separate Chrome profile, opens DevTools > Network with "Preserve log" on, and clicks Twitter's own "Log out". Write down the address, method, body and header **names** only.
@@ -81,7 +83,7 @@ Needs the owner: they log in, and the login is ended. **If this fails, stop and 
 - [ ] **Step 2: Build the throwaway extension.** Permissions: `cookies`, `storage`, `webRequest`, `declarativeNetRequestWithHostAccess`; hosts `*://*.x.com/*`, `*://*.twitter.com/*`. It saves the `authorization` header seen by `webRequest.onBeforeSendHeaders`. Clicking its icon sends the recorded request with that header, `x-csrf-token` set to the `ct0` cookie, and `credentials: 'include'`. It logs the response status only.
 
 - [ ] **Step 3: Test it.** The owner logs in again, closes every Twitter tab, then clicks the icon.
-Expected: a 2xx status, and the session is gone from **Settings > Security and account access > Apps and sessions**, checked from another logged-in device or browser.
+      Expected: a 2xx status, and the session is gone from **Settings > Security and account access > Apps and sessions**, checked from another logged-in device or browser.
 
 - [ ] **Step 4: If Twitter rejects it, rewrite the origin.** Add a session rule that sets `Origin` to `https://x.com`, for that address only, with `tabIds: [-1]`. Repeat Step 3.
 
@@ -96,10 +98,12 @@ git add docs && git commit -m "Record the verified logout request" -m "The reque
 ### Task 2: Rules
 
 **Files:**
+
 - Create: `package.json`, `src/rules.js`
 - Test: `test/rules.test.js`
 
 **Interfaces:**
+
 - Produces, all exported from `src/rules.js`. None change their arguments:
   - `initialState(): State`
   - `isTwitterUrl(url: string | undefined): boolean`
@@ -125,9 +129,19 @@ const MIN = 60_000;
 const running = () => rules.startSession(rules.initialState(), 0);
 
 test('matches Twitter hosts only', () => {
-  for (const url of ['https://x.com/home', 'https://twitter.com/', 'https://pro.x.com/'])
+  for (const url of [
+    'https://x.com/home',
+    'https://twitter.com/',
+    'https://pro.x.com/',
+  ])
     assert.equal(rules.isTwitterUrl(url), true, url);
-  for (const url of ['https://notx.com/', 'https://x.com.evil.com/', 'https://a.com/?u=x.com', 'about:blank', undefined])
+  for (const url of [
+    'https://notx.com/',
+    'https://x.com.evil.com/',
+    'https://a.com/?u=x.com',
+    'about:blank',
+    undefined,
+  ])
     assert.equal(rules.isTwitterUrl(url), false, String(url));
 });
 
@@ -138,8 +152,22 @@ test('classifies tabs', () => {
   assert.equal(rules.nextTabKind(null, home, false), 'twitter');
   assert.equal(rules.nextTabKind(null, home, true), null); // popup
   assert.equal(rules.nextTabKind(null, signIn, false), 'signin');
-  assert.equal(rules.nextTabKind(null, 'https://api.x.com/oauth/authenticate?oauth_token=1', false), 'signin');
-  assert.equal(rules.nextTabKind(null, 'https://api.twitter.com/oauth/authorize?oauth_token=1', false), 'signin');
+  assert.equal(
+    rules.nextTabKind(
+      null,
+      'https://api.x.com/oauth/authenticate?oauth_token=1',
+      false,
+    ),
+    'signin',
+  );
+  assert.equal(
+    rules.nextTabKind(
+      null,
+      'https://api.twitter.com/oauth/authorize?oauth_token=1',
+      false,
+    ),
+    'signin',
+  );
   assert.equal(rules.nextTabKind('signin', login, false), 'signin');
   assert.equal(rules.nextTabKind(null, login, false), 'twitter');
   assert.equal(rules.nextTabKind('signin', home, false), 'twitter');
@@ -149,7 +177,13 @@ test('classifies tabs', () => {
 
 test('a session copies the settings and starts once', () => {
   const state = running();
-  assert.deepEqual(state.session, { viewMinutes: 15, blockMinutes: 30, usedMs: 0, lastTickAt: 0, viewing: false });
+  assert.deepEqual(state.session, {
+    viewMinutes: 15,
+    blockMinutes: 30,
+    usedMs: 0,
+    lastTickAt: 0,
+    viewing: false,
+  });
   assert.equal(rules.startSession(state, 5_000), state);
   const blocked = rules.startBlock(state, 0);
   assert.equal(rules.startSession(blocked, 1), blocked);
@@ -181,9 +215,18 @@ test('a block lasts exactly the session block length and cannot be moved', () =>
 test('settings are validated, locked in a block, and wait for the next session', () => {
   const ok = { viewMinutes: 20, blockMinutes: 60 };
   for (const bad of [0, 181, 1.5, NaN, '', '20', null])
-    assert.notEqual(rules.saveSettings(rules.initialState(), { ...ok, viewMinutes: bad }).error, null, String(bad));
+    assert.notEqual(
+      rules.saveSettings(rules.initialState(), { ...ok, viewMinutes: bad })
+        .error,
+      null,
+      String(bad),
+    );
   for (const bad of [0, 1441])
-    assert.notEqual(rules.saveSettings(rules.initialState(), { ...ok, blockMinutes: bad }).error, null);
+    assert.notEqual(
+      rules.saveSettings(rules.initialState(), { ...ok, blockMinutes: bad })
+        .error,
+      null,
+    );
   const saved = rules.saveSettings(running(), ok);
   assert.equal(saved.error, null);
   assert.deepEqual(saved.state.settings, ok);
@@ -218,11 +261,13 @@ test('formats the badge and countdown', () => {
 ### Task 3: Logout, block and countdown page
 
 **Files:**
+
 - Create: `manifest.json`, `src/logout.js`, `src/background.js`, `src/blocked.html`, `src/blocked.js`, `playwright.config.js`, `e2e/fake-twitter.js`, `e2e/fixtures.js`
 - Modify: `package.json` (adds `@playwright/test`)
 - Test: `e2e/block.spec.js`
 
 **Interfaces:**
+
 - Consumes: `initialState`, `isTwitterUrl`, `formatCountdown` from Task 2, and the request recorded in Task 1.
 - Produces:
   - `src/logout.js`: `endLogin(): Promise<'confirmed' | 'unconfirmed' | 'not-logged-in'>` and `deleteCookies(): Promise<void>`
@@ -244,17 +289,17 @@ test('formats the badge and countdown', () => {
 
 - [ ] **Step 3: Write the failing tests** in `e2e/block.spec.js`, each starting from a logged-in `/home`:
 
-| Test | Asserts |
-|---|---|
-| `blocks every way in` | After `startTestBlock(60_000)`, the open Twitter tab shows "Twitter is blocked". So do `goto('https://x.com/home')`, `goto('https://twitter.com/')`, a link clicked on `other.test`, and Back |
-| `blocks pages from Twitter's service worker` | Same, after the fake site has registered a service worker that answers `/home` from its cache |
-| `deletes all cookies and confirms the logout` | The fake got exactly 1 logout request with `x-csrf-token` equal to the old `ct0`. `chrome.cookies.getAll({ domain, partitionKey: {} })` is empty for both domains. `lastLogout.confirmed` is `true` |
-| `a failed or hanging logout still deletes cookies` | For `'fail'` and `'hang'`: cookies empty within 8 seconds, block still on, `lastLogout.confirmed` is `false` |
-| `no captured authorization` | With that key removed first: 0 logout requests, cookies empty, `lastLogout.confirmed` is `false` |
-| `already logged out` | With cookies cleared first: the block is on and `lastLogout` is unchanged |
-| `survives a restart` | After `restart()`, `block.until` is the same number and `/home` is blocked |
-| `ends on time` | After `startTestBlock(3_000)`, the page says "The block is over. You can open Twitter again." within 5 seconds. `/home` then loads, with no cookies sent on that first request |
-| `countdown page` | Shows `Twitter is blocked`, a countdown matching `/^\d+:\d\d$/`, and `You can log in again at`, and has 0 buttons and 0 links |
+| Test                                               | Asserts                                                                                                                                                                                             |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `blocks every way in`                              | After `startTestBlock(60_000)`, the open Twitter tab shows "Twitter is blocked". So do `goto('https://x.com/home')`, `goto('https://twitter.com/')`, a link clicked on `other.test`, and Back       |
+| `blocks pages from Twitter's service worker`       | Same, after the fake site has registered a service worker that answers `/home` from its cache                                                                                                       |
+| `deletes all cookies and confirms the logout`      | The fake got exactly 1 logout request with `x-csrf-token` equal to the old `ct0`. `chrome.cookies.getAll({ domain, partitionKey: {} })` is empty for both domains. `lastLogout.confirmed` is `true` |
+| `a failed or hanging logout still deletes cookies` | For `'fail'` and `'hang'`: cookies empty within 8 seconds, block still on, `lastLogout.confirmed` is `false`                                                                                        |
+| `no captured authorization`                        | With that key removed first: 0 logout requests, cookies empty, `lastLogout.confirmed` is `false`                                                                                                    |
+| `already logged out`                               | With cookies cleared first: the block is on and `lastLogout` is unchanged                                                                                                                           |
+| `survives a restart`                               | After `restart()`, `block.until` is the same number and `/home` is blocked                                                                                                                          |
+| `ends on time`                                     | After `startTestBlock(3_000)`, the page says "The block is over. You can open Twitter again." within 5 seconds. `/home` then loads, with no cookies sent on that first request                      |
+| `countdown page`                                   | Shows `Twitter is blocked`, a countdown matching `/^\d+:\d\d$/`, and `You can log in again at`, and has 0 buttons and 0 links                                                                       |
 
 - [ ] **Step 4: Run them.** Run: `npm run e2e`. Expected: all FAIL, because nothing blocks yet.
 
@@ -282,29 +327,31 @@ test('formats the badge and countdown', () => {
 ### Task 4: Closing and leaving Twitter
 
 **Files:**
+
 - Modify: `src/background.js`
 - Test: `e2e/triggers.spec.js`
 
 **Interfaces:**
+
 - Consumes: `nextTabKind`, `startSession`, `startBlock` from Task 2; `enqueue`, `loadState`, `saveState`, `reconcile` and the fixtures from Task 3.
 - Produces: `loadTabs()` and `saveTabs(tabs)` for the `tabs` key. A session exists whenever a `'twitter'` tab is open and no block is running.
 
 - [ ] **Step 1: Write the failing tests** in `e2e/triggers.spec.js`:
 
-| Test | Asserts |
-|---|---|
-| `closing one of two tabs blocks the other` | The remaining tab shows "Twitter is blocked" |
-| `closing a window with two tabs makes one block` | `block.until` read right after equals `block.until` read 2 seconds later, and the fake got 1 logout request |
-| `leaving in the same tab blocks` | `/home` then `https://other.test/`: a block starts, and the tab stays on `other.test` |
-| `closing while logged out blocks` | Cookies cleared first. A block starts |
-| `harmless moves do nothing` | `block` stays `null` after: reload, `/home` to `/explore`, `twitter.com` redirecting to `x.com`, a link opening in a new tab, moving the tab to a new window with `chrome.windows.create({ tabId })`, and logging in through `/i/flow/login` |
-| `sign in with X does nothing` | `other.test` to `/i/oauth2/authorize` to `/i/flow/login` to `/i/oauth2/authorize` to `other.test`: `block` and `session` stay `null` |
-| `browsing on from a sign-in page counts` | `/i/oauth2/authorize` to `/home`, then close: a block starts |
-| `closing a popup does nothing` | `window.open('https://x.com/intent/post', '', 'width=400,height=400')` from `other.test`, then close: `block` stays `null` |
-| `quitting with Twitter open` | After `restart()`, a block exists with `until` equal to the earlier `lastTickAt`, or the close time if the close was handled, plus 30 minutes, within 2 seconds. Cookies are empty |
-| `quitting long ago` | With the browser closed on a session whose `lastTickAt` is an hour old: cookies are empty at launch, and `/home` loads |
+| Test                                             | Asserts                                                                                                                                                                                                                                      |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `closing one of two tabs blocks the other`       | The remaining tab shows "Twitter is blocked"                                                                                                                                                                                                 |
+| `closing a window with two tabs makes one block` | `block.until` read right after equals `block.until` read 2 seconds later, and the fake got 1 logout request                                                                                                                                  |
+| `leaving in the same tab blocks`                 | `/home` then `https://other.test/`: a block starts, and the tab stays on `other.test`                                                                                                                                                        |
+| `closing while logged out blocks`                | Cookies cleared first. A block starts                                                                                                                                                                                                        |
+| `harmless moves do nothing`                      | `block` stays `null` after: reload, `/home` to `/explore`, `twitter.com` redirecting to `x.com`, a link opening in a new tab, moving the tab to a new window with `chrome.windows.create({ tabId })`, and logging in through `/i/flow/login` |
+| `sign in with X does nothing`                    | `other.test` to `/i/oauth2/authorize` to `/i/flow/login` to `/i/oauth2/authorize` to `other.test`: `block` and `session` stay `null`                                                                                                         |
+| `browsing on from a sign-in page counts`         | `/i/oauth2/authorize` to `/home`, then close: a block starts                                                                                                                                                                                 |
+| `closing a popup does nothing`                   | `window.open('https://x.com/intent/post', '', 'width=400,height=400')` from `other.test`, then close: `block` stays `null`                                                                                                                   |
+| `quitting with Twitter open`                     | After `restart()`, a block exists with `until` equal to the earlier `lastTickAt`, or the close time if the close was handled, plus 30 minutes, within 2 seconds. Cookies are empty                                                           |
+| `quitting long ago`                              | With the browser closed on a session whose `lastTickAt` is an hour old: cookies are empty at launch, and `/home` loads                                                                                                                       |
 
-  For `quitting long ago`, write the old `lastTickAt`, then kill the browser process rather than closing it, so the close isn't handled first.
+For `quitting long ago`, write the old `lastTickAt`, then kill the browser process rather than closing it, so the close isn't handled first.
 
 - [ ] **Step 2: Run them.** Run: `npx playwright test triggers`. Expected: every test that expects a block FAILS.
 
@@ -324,21 +371,23 @@ test('formats the badge and countdown', () => {
 ### Task 5: Viewing timer and icon
 
 **Files:**
+
 - Modify: `src/background.js`
 - Test: `e2e/timer.spec.js`
 
 **Interfaces:**
+
 - Consumes: `tick`, `remainingMs`, `badgeText`, `startBlock` from Task 2; `loadTabs` from Task 4.
 - Produces: `isViewing(): Promise<boolean>`.
 
 - [ ] **Step 1: Write the failing tests** in `e2e/timer.spec.js`. Set the session's `viewMinutes` to 1 with `patchState`, and open the helper page before bringing Twitter to the front.
 
-| Test | Asserts |
-|---|---|
-| `blocks when viewing time runs out` | From `usedMs: 0`, a block starts between 55 and 90 seconds later |
-| `background tabs use no time` | With `other.test` in front for 65 seconds, `usedMs` grows by less than 2,000 and `block` is `null` |
-| `switching away saves the time used` | Viewing for 5 seconds then switching tabs gives `usedMs` between 4,000 and 7,000 |
-| `icon shows minutes left` | `chrome.action.getBadgeText({})` is `'15'` in a new default session, and `''` after a block starts |
+| Test                                   | Asserts                                                                                                                                      |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `blocks when viewing time runs out`    | From `usedMs: 0`, a block starts between 55 and 90 seconds later                                                                             |
+| `background tabs use no time`          | With `other.test` in front for 65 seconds, `usedMs` grows by less than 2,000 and `block` is `null`                                           |
+| `switching away saves the time used`   | Viewing for 5 seconds then switching tabs gives `usedMs` between 4,000 and 7,000                                                             |
+| `icon shows minutes left`              | `chrome.action.getBadgeText({})` is `'15'` in a new default session, and `''` after a block starts                                           |
 | `survives a stopped background script` | Stop it from `chrome://serviceworker-internals` mid-session: a block still starts by 90 seconds. Stop it mid-block: `/home` is still blocked |
 
 - [ ] **Step 2: Run them.** Run: `npx playwright test timer`. Expected: FAIL.
@@ -359,24 +408,26 @@ test('formats the badge and countdown', () => {
 ### Task 6: Settings page
 
 **Files:**
+
 - Create: `src/settings.html`, `src/settings.js`
 - Modify: `manifest.json` (`options_ui` with `open_in_tab: true`), `src/background.js`
 - Test: `e2e/settings.spec.js`
 
 **Interfaces:**
+
 - Consumes: `saveSettings` from Task 2; `getView` from Task 3.
 - Produces: message `{ type: 'saveSettings', settings: { viewMinutes, blockMinutes } }`, which returns `{ error: string | null }`. Clicking the extension's icon opens the page.
 
 - [ ] **Step 1: Write the failing tests** in `e2e/settings.spec.js`:
 
-| Test | Asserts |
-|---|---|
-| `shows defaults and saves` | Fields read 15 and 30. Saving 20 and 60 survives a page reload |
-| `rejects bad numbers` | Empty, 0, 1.5 and 181 each show an error, and the saved settings don't change |
-| `locked during a block` | Both fields and Save are disabled. Sending `saveSettings` directly also returns an error |
-| `changes wait for the next session` | With Twitter open, saving shows "Applies from your next session" and `session.viewMinutes` stays 15 |
-| `shows the last logout` | "Twitter confirmed the logout" or "Logged out of this browser only", matching `lastLogout.confirmed`. Nothing when it's `null` |
-| `explains incognito` | While `incognitoAllowed` is false, it says to open the extension's details and turn on "Allow in Incognito" ("Allow in Private" in Brave) |
+| Test                                | Asserts                                                                                                                                   |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `shows defaults and saves`          | Fields read 15 and 30. Saving 20 and 60 survives a page reload                                                                            |
+| `rejects bad numbers`               | Empty, 0, 1.5 and 181 each show an error, and the saved settings don't change                                                             |
+| `locked during a block`             | Both fields and Save are disabled. Sending `saveSettings` directly also returns an error                                                  |
+| `changes wait for the next session` | With Twitter open, saving shows "Applies from your next session" and `session.viewMinutes` stays 15                                       |
+| `shows the last logout`             | "Twitter confirmed the logout" or "Logged out of this browser only", matching `lastLogout.confirmed`. Nothing when it's `null`            |
+| `explains incognito`                | While `incognitoAllowed` is false, it says to open the extension's details and turn on "Allow in Incognito" ("Allow in Private" in Brave) |
 
 - [ ] **Step 2: Run them.** Run: `npx playwright test settings`. Expected: FAIL.
 
@@ -393,10 +444,12 @@ test('formats the badge and countdown', () => {
 Needs the owner for the real-Twitter checks.
 
 **Files:**
+
 - Test: `e2e/incognito.spec.js`
 - Modify: `README.md`, `AGENTS.md`
 
 **Interfaces:**
+
 - Consumes: everything above. Produces nothing new.
 
 - [ ] **Step 1: Write the incognito tests.** Turn access on from `chrome://extensions` with `chrome.developerPrivate.updateExtensionConfiguration({ extensionId, incognitoAccess: true })`. Open incognito windows with `chrome.windows.create({ incognito: true, url })`, and check tabs and cookies from an extension page.

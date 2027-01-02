@@ -26,18 +26,26 @@ async function refresh() {
 
   byId('last-logout').hidden = !lastLogout;
   if (lastLogout)
-    byId('last-logout').textContent = `Last time: ${lastLogout.confirmed ? 'Twitter confirmed the logout' : 'Logged out of this browser only'}`;
+    byId('last-logout').textContent =
+      `Last time: ${lastLogout.confirmed ? 'Twitter confirmed the logout' : 'Logged out of this browser only'}`;
   byId('incognito').hidden = incognitoAllowed;
   return current;
 }
 
 byId('form').addEventListener('submit', async (event) => {
   event.preventDefault();
-  const settings = { viewMinutes: view.valueAsNumber, blockMinutes: block.valueAsNumber };
-  const { error } = await chrome.runtime.sendMessage({ type: 'saveSettings', settings });
+  const settings = {
+    viewMinutes: view.valueAsNumber,
+    blockMinutes: block.valueAsNumber,
+  };
+  const { error } = await chrome.runtime.sendMessage({
+    type: 'saveSettings',
+    settings,
+  });
   const { sessionRunning } = await refresh();
   if (error) say(error, true);
-  else say(sessionRunning ? 'Saved. Applies from your next session.' : 'Saved.');
+  else
+    say(sessionRunning ? 'Saved. Applies from your next session.' : 'Saved.');
 });
 
 const { settings } = await refresh();
