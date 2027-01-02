@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="color-scheme" content="light dark">
+    <title>Twitter limit settings</title>
+    <style>
+      body { max-width: 420px; margin: 64px auto; padding: 0 24px; font: 16px/1.5 system-ui, sans-serif; }
+      h1 { margin: 0 0 24px; font-size: 24px; font-weight: 600; }
+      fieldset { margin: 0; padding: 0; border: 0; }
+      .field { display: grid; grid-template-columns: 1fr 96px 64px; gap: 12px; align-items: center; margin-bottom: 12px; }
+      input, button { padding: 8px 12px; font: inherit; }
+      input { box-sizing: border-box; width: 100%; }
+      button { margin-top: 8px; }
+      #status { min-height: 24px; margin: 12px 0 24px; }
+      #status.error { color: #b3261e; }
+      @media (prefers-color-scheme: dark) { #status.error { color: #ff8a80; } }
+      .info { margin: 0 0 12px; font-size: 14px; }
+    </style>
+    <script type="module" src="settings.js"></script>
+  </head>
+  <body>
+    <h1>Twitter limit settings</h1>
+    <form id="form" novalidate>
+      <fieldset id="fields" disabled>
+        <div class="field">
+          <label for="view">Viewing time</label>
+          <input id="view" type="number" min="1" max="180">
+          <span>minutes</span>
+        </div>
+        <div class="field">
+          <label for="block">Block length</label>
+          <input id="block" type="number" min="1" max="1440">
+          <span>minutes</span>
+        </div>
+        <button>Save</button>
+      </fieldset>
+    </form>
+    <p id="status" role="status"></p>
+    <p id="last-logout" class="info" hidden></p>
+    <p id="incognito" class="info" hidden>
+      Incognito windows aren't covered yet. Open this extension's details in your browser's extension settings and turn on
+      "Allow in Incognito" ("Allow in Private" in Brave).
+    </p>
+  </body>
+</html>

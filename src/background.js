@@ -4,6 +4,7 @@ import {
   isTwitterUrl,
   nextTabKind,
   remainingMs,
+  saveSettings,
   startBlock,
   startSession,
   tick,
@@ -191,6 +192,13 @@ async function getView() {
   };
 }
 
+async function changeSettings(settings) {
+  await reconcile();
+  const { state, error } = saveSettings(await loadState(), settings);
+  if (!error) await saveState(state);
+  return { error };
+}
+
 chrome.runtime.onInstalled.addListener(() => enqueue(reconcile));
 chrome.runtime.onStartup.addListener(() => enqueue(reconcile));
 chrome.alarms.onAlarm.addListener(() => enqueue(reconcile));
@@ -202,10 +210,13 @@ chrome.tabs.onUpdated.addListener((tabId, change, tab) => enqueue(() => trackTab
 chrome.tabs.onRemoved.addListener((tabId) => enqueue(() => trackTab(tabId, null)));
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message.type !== 'getView') return;
-  enqueue(getView).then(sendResponse);
+  if (message.type === 'getView') enqueue(getView).then(sendResponse);
+  else if (message.type === 'saveSettings') enqueue(() => changeSettings(message.settings)).then(sendResponse);
+  else return;
   return true; // the answer comes later
 });
+
+chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage());
 
 // Twitter's website sends the same authorization value for everyone. The logout
 // request needs it, and it may be needed when no Twitter page is open.
