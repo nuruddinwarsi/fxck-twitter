@@ -172,10 +172,16 @@ const twitterTabs = () => chrome.tabs.query({ url: TWITTER_PAGES });
 // pages served by Twitter's own service worker.
 async function sendTabsAway() {
   for (const tab of await twitterTabs()) {
-    // Extension pages can't load in incognito tabs.
     const url = tab.incognito ? 'about:blank' : chrome.runtime.getURL(BLOCKED_PAGE);
     await ignoreClosedTab(chrome.tabs.update(tab.id, { url }));
   }
+}
+
+// Extension pages can't load in incognito tabs, so there the redirect rule
+// leaves an error page.
+async function clearIncognitoError(tabId, tab) {
+  if (tab.incognito && tab.url === chrome.runtime.getURL(BLOCKED_PAGE))
+    await ignoreClosedTab(chrome.tabs.update(tabId, { url: 'about:blank' }));
 }
 
 const ignoreClosedTab = (change) => change.catch(() => {});
@@ -206,7 +212,10 @@ chrome.tabs.onActivated.addListener(() => enqueue(reconcile));
 chrome.windows.onFocusChanged.addListener(() => enqueue(reconcile));
 chrome.idle.onStateChanged.addListener(() => enqueue(reconcile));
 
-chrome.tabs.onUpdated.addListener((tabId, change, tab) => enqueue(() => trackTab(tabId, tab)));
+chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
+  clearIncognitoError(tabId, tab);
+  enqueue(() => trackTab(tabId, tab));
+});
 chrome.tabs.onRemoved.addListener((tabId) => enqueue(() => trackTab(tabId, null)));
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
