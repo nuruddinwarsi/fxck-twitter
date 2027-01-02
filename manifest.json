@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "fxck-twitter",
+  "version": "1.0",
+  "description": "Logs you out of Twitter and blocks it for a while when your time is up or you leave.",
+  "minimum_chrome_version": "120",
+  "permissions": ["alarms", "cookies", "declarativeNetRequestWithHostAccess", "idle", "storage", "webRequest"],
+  "host_permissions": ["*://*.x.com/*", "*://*.twitter.com/*"],
+  "background": { "service_worker": "src/background.js", "type": "module" },
+  "action": {},
+  "web_accessible_resources": [{ "resources": ["src/blocked.html"], "matches": ["<all_urls>"] }]
+}

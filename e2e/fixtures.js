@@ -1,0 +1,108 @@
+import { test as base, chromium, expect } from '@playwright/test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { startFakeTwitter } from './fake-twitter.js';
+
+const EXTENSION = join(import.meta.dirname, '..');
+const DOMAINS = ['x.com', 'twitter.com'];
+
+export { expect };
+
+export const test = base.extend({
+  fake: async ({}, use) => {
+    const fake = await startFakeTwitter();
+    await use(fake);
+    await fake.close();
+  },
+
+  // `app.context` changes after a restart, so read it from `app` each time.
+  app: async ({ fake }, use) => {
+    const profile = await mkdtemp(join(tmpdir(), 'fxck-twitter-'));
+    const app = new App(profile, fake);
+    await app.launch();
+    await use(app);
+    await app.context.close();
+    await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  },
+});
+
+class App {
+  constructor(profile, fake) {
+    this.profile = profile;
+    this.fake = fake;
+  }
+
+  async launch() {
+    const local = `127.0.0.1:${this.fake.port}`;
+    const hosts = ['x.com', '*.x.com', 'twitter.com', '*.twitter.com', 'other.test'];
+    this.context = await chromium.launchPersistentContext(this.profile, {
+      channel: 'chromium',
+      args: [
+        `--disable-extensions-except=${EXTENSION}`,
+        `--load-extension=${EXTENSION}`,
+        '--ignore-certificate-errors',
+        `--host-resolver-rules=${hosts.map((h) => `MAP ${h} ${local}`).join(', ')}, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1`,
+      ],
+    });
+    const worker = this.context.serviceWorkers()[0] ?? (await this.context.waitForEvent('serviceworker'));
+    this.extensionId = new URL(worker.url()).host;
+    // State is read and written from an extension page, because Playwright can
+    // lose track of a restarted background script.
+    this.helper = await this.context.newPage();
+    await this.helper.goto(`chrome-extension://${this.extensionId}/src/blocked.html`);
+  }
+
+  async restart() {
+    await this.context.close();
+    await this.launch();
+  }
+
+  readState() {
+    return this.helper.evaluate(async () => (await chrome.storage.local.get('state')).state ?? null);
+  }
+
+  patchState(partial) {
+    return this.helper.evaluate(async (patch) => {
+      const { state } = await chrome.storage.local.get('state');
+      await chrome.storage.local.set({ state: { ...state, ...patch } });
+    }, partial);
+  }
+
+  getView() {
+    return this.helper.evaluate(() => chrome.runtime.sendMessage({ type: 'getView' }));
+  }
+
+  async startTestBlock(ms) {
+    await this.patchState({ session: null, block: { until: Date.now() + ms, loginEnded: false } });
+    return this.getView();
+  }
+
+  cookies() {
+    return this.helper.evaluate(async (domains) => {
+      const lists = await Promise.all(domains.map((domain) => chrome.cookies.getAll({ domain, partitionKey: {} })));
+      return lists.flat().map((cookie) => `${cookie.domain} ${cookie.name}`);
+    }, DOMAINS);
+  }
+
+  clearCookies() {
+    return this.context.clearCookies();
+  }
+
+  // Navigating can be cut short by the extension's own redirect.
+  async open(url, page) {
+    page ??= await this.context.newPage();
+    await page.goto(url).catch(() => {});
+    return page;
+  }
+
+  // Leaves a logged-in /home open, with cookies on both domains.
+  async logIn() {
+    const page = await this.open('https://twitter.com/');
+    await expect(page.getByText('Twitter home')).toBeVisible();
+    await expect
+      .poll(() => this.helper.evaluate(async () => 'authorization' in (await chrome.storage.local.get('authorization'))))
+      .toBe(true);
+    return page;
+  }
+}
