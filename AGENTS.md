@@ -2,7 +2,14 @@
 
 Chromium extension (Manifest V3) that logs the owner out of Twitter/X and blocks the site for a while, either when their viewing time runs out or when they close or leave a Twitter tab.
 
-**Current state:** design only, no code yet. Update this line and add the real commands as they come to exist.
+**Current state:** built and passing its automated tests. Only the logout request has been checked on real Twitter so far (in Brave). The full pass in Chrome and Brave is still to do.
+
+## Commands
+
+- `npm test`: the rules, in Node. Takes under a second.
+- `npm run e2e`: the extension in a real Chromium against a fake Twitter. Takes about 5 minutes, because the timer tests use real time. First time: `npm install && npx playwright install chromium`.
+- `npx playwright test triggers`: one file from `e2e/`.
+- To load it by hand: `chrome://extensions` > Developer mode > Load unpacked > this folder.
 
 ## Source of truth
 
