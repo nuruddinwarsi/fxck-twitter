@@ -1,4 +1,4 @@
-import { initialState, isTwitterUrl } from './rules.js';
+import { initialState, isTwitterUrl, nextTabKind, startBlock, startSession } from './rules.js';
 import { deleteCookies, endLogin } from './logout.js';
 
 const TWITTER_PAGES = ['*://*.x.com/*', '*://*.twitter.com/*'];
@@ -13,7 +13,7 @@ const BLOCK_RULE = {
 // Nothing is lost if the browser stops this script: the saved state decides.
 let queue = Promise.resolve();
 function enqueue(handler) {
-  const run = queue.then(handler);
+  const run = queue.then(recoverSession).then(handler);
   queue = run.catch((error) => console.error(error));
   return run;
 }
@@ -25,11 +25,72 @@ async function loadState() {
 
 const saveState = (state) => chrome.storage.local.set({ state });
 
+// The open Twitter tabs, as { [tabId]: 'twitter' | 'signin' }. Empty during a
+// block, so the extension's own redirect never looks like leaving Twitter.
+const loadTabs = async () => (await chrome.storage.session.get('tabs')).tabs;
+const saveTabs = (tabs) => chrome.storage.session.set({ tabs });
+
+// The browser clears the tab list when it restarts or the extension reloads. If
+// a session was running then, it was interrupted and ends when last seen.
+async function recoverSession() {
+  if (await loadTabs()) return;
+  let state = await loadState();
+  if (state.session) {
+    state = startBlock(state, state.session.lastTickAt);
+    await saveState(state);
+  }
+  const tabs = {};
+  if (!state.block) {
+    for (const tab of await twitterTabs()) {
+      const kind = await tabKind(null, tab);
+      if (kind) tabs[tab.id] = kind;
+    }
+  }
+  await saveTabs(tabs);
+}
+
+async function tabKind(previous, tab) {
+  const needsWindow = previous !== 'twitter' && isTwitterUrl(tab.url);
+  return nextTabKind(previous, tab.url, needsWindow && (await isPopup(tab.windowId)));
+}
+
+async function isPopup(windowId) {
+  try {
+    return (await chrome.windows.get(windowId)).type === 'popup';
+  } catch {
+    return true; // already closed, so there is no tab left to count
+  }
+}
+
+// `tab` is null once the tab is closed.
+async function trackTab(tabId, tab) {
+  const { block } = await loadState();
+  const tabs = await loadTabs();
+  const previous = tabs[tabId] ?? null;
+  const kind = block || !tab ? null : await tabKind(previous, tab);
+  if (!previous && !kind && !isTwitterUrl(tab?.url)) return;
+
+  if (previous === 'twitter' && !kind && !block) return endSession();
+  const { [tabId]: _, ...others } = tabs;
+  await saveTabs(kind ? { ...others, [tabId]: kind } : others);
+  await reconcile();
+}
+
+async function endSession() {
+  await saveState(startBlock(await loadState(), Date.now()));
+  await saveTabs({});
+  await reconcile();
+}
+
 // Makes the browser match the saved state. Safe to repeat, so a step cut short
 // is finished the next time this runs.
 async function reconcile() {
   const { block } = await loadState();
-  if (!block) return allowTwitter();
+  if (!block) {
+    await allowTwitter();
+    if (Object.values(await loadTabs()).includes('twitter')) await saveState(startSession(await loadState(), Date.now()));
+    return;
+  }
 
   if (Date.now() < block.until) {
     await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: [BLOCK_RULE.id], addRules: [BLOCK_RULE] });
@@ -43,6 +104,8 @@ async function reconcile() {
   // Again, in case a late response from Twitter restored a cookie.
   await deleteCookies();
   await allowTwitter();
+  // Tabs still on Twitter are added again when they reload below.
+  await saveTabs({});
   await saveState({ ...(await loadState()), block: null });
   for (const tab of await twitterTabs()) await ignoreClosedTab(chrome.tabs.reload(tab.id));
 }
@@ -89,9 +152,8 @@ chrome.runtime.onInstalled.addListener(() => enqueue(reconcile));
 chrome.runtime.onStartup.addListener(() => enqueue(reconcile));
 chrome.alarms.onAlarm.addListener(() => enqueue(reconcile));
 
-chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
-  if (isTwitterUrl(tab.url)) enqueue(reconcile);
-});
+chrome.tabs.onUpdated.addListener((tabId, change, tab) => enqueue(() => trackTab(tabId, tab)));
+chrome.tabs.onRemoved.addListener((tabId) => enqueue(() => trackTab(tabId, null)));
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type !== 'getView') return;

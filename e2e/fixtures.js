@@ -1,4 +1,5 @@
 import { test as base, chromium, expect } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -56,6 +57,19 @@ class App {
   async restart() {
     await this.context.close();
     await this.launch();
+  }
+
+  // Kills the browser, so the extension can't react to its tabs closing.
+  async crash() {
+    const closed = this.context.waitForEvent('close');
+    execFileSync('pkill', ['-9', '-f', `user-data-dir=${this.profile}`]);
+    await closed;
+  }
+
+  // The browser writes cookies to disk after 30 seconds or 512 changes.
+  flushCookies() {
+    const filler = Array.from({ length: 600 }, (_, i) => ({ name: `c${i}`, value: '1', domain: 'other.test', path: '/', expires: Date.now() / 1000 + 3600 }));
+    return this.context.addCookies(filler);
   }
 
   readState() {

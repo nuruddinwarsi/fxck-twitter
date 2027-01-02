@@ -18,7 +18,7 @@ self.addEventListener('fetch', (e) => {
 });`;
 
 const html = (body) => `<!doctype html><meta charset="utf-8"><body>${body}</body>`;
-const PING = `<script>fetch('/i/api/ping', { headers: { authorization: 'Bearer fake' } });</script>`;
+const HOME = `<h1>Twitter home</h1><a href="https://other.test/" target="_blank">New tab link</a><script>fetch('/i/api/ping', { headers: { authorization: 'Bearer fake' } });</script>`;
 
 function certificate() {
   const dir = mkdtempSync(join(tmpdir(), 'fake-twitter-'));
@@ -58,15 +58,15 @@ export async function startFakeTwitter() {
       </script>`));
     if (pathname === '/home' && !cookie.includes('auth_token=')) {
       fake.ct0 = randomUUID();
-      return send(200, 'text/html', html(`<h1>Twitter home</h1>${PING}`), {
+      return send(200, 'text/html', html(HOME), {
         'set-cookie': [
-          'auth_token=fake-login; Domain=.x.com; Path=/; Secure; HttpOnly; SameSite=None',
-          `ct0=${fake.ct0}; Domain=.x.com; Path=/; Secure; SameSite=Lax`,
+          'auth_token=fake-login; Domain=.x.com; Path=/; Max-Age=86400; Secure; HttpOnly; SameSite=None',
+          `ct0=${fake.ct0}; Domain=.x.com; Path=/; Max-Age=86400; Secure; SameSite=Lax`,
           'embedded=1; Path=/; Secure; SameSite=None; Partitioned',
         ],
       });
     }
-    if (pathname === '/home') return send(200, 'text/html', html(`<h1>Twitter home</h1>${PING}`));
+    if (pathname === '/home') return send(200, 'text/html', html(HOME));
     return send(200, 'text/html', html(`<h1>Twitter ${pathname}</h1>`));
   });
 
