@@ -142,13 +142,14 @@ Manifest V3, plain JavaScript modules, no build step, no runtime dependencies, l
 
 ### The logout request
 
-Believed, **not verified**: a POST to `account/logout.json` under `x.com/i/api/1.1/`, using the login cookies, an `x-csrf-token` header equal to the `ct0` cookie, and the fixed `authorization` value Twitter's website sends with its own requests. No official documentation was found.
+**Verified** on 2027-01-02 in Brave, against real Twitter. No official documentation was found.
 
-So the first task is to check this against real Twitter, using a login session the owner agrees to end:
+- **Request:** a POST to `https://api.x.com/1.1/account/logout.json` with no query and an empty body.
+- **What the extension sends:** the login cookies, an `x-csrf-token` header equal to the `ct0` cookie, and the fixed `authorization` value Twitter's website sends with its own requests. The website sends other headers too, such as `x-client-transaction-id`, but they weren't needed.
+- **Origin:** Twitter accepted the request with the extension as its origin. No request rule is needed to rewrite it.
+- **Result:** Twitter answered 200, the login cookie was gone, and the session disappeared from the account's session list.
 
-- Record what the real "Log out" button sends.
-- Confirm the extension's background script can send the same thing with the page closed, and that the session disappears from the account's session list. Twitter may reject it because the request names the extension as its origin. If so, try rewriting that header with a request rule.
-- If it can't be made to work, stop and tell the owner before building the rest. Falling back to approach 1 is their decision.
+One Twitter tab was still open during this check. Sending it with every tab closed, and from Chrome, is covered by the final checks on real Twitter.
 
 The `authorization` value identifies Twitter's website, not the owner. Read it from Twitter's own requests while a tab is open instead of writing it into the code, and save it so a logout at next launch can use it _(call)_. This needs the `webRequest` permission. Never log it or any cookie value.
 
