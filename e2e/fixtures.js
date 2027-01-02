@@ -72,6 +72,20 @@ class App {
     return this.context.addCookies(filler);
   }
 
+  // What the browser does to an idle background script.
+  async stopBackgroundScript() {
+    const cdp = await this.context.newCDPSession(this.helper);
+    const stopped = new Promise((resolve) => {
+      cdp.on('ServiceWorker.workerVersionUpdated', ({ versions }) => {
+        if (versions.some((v) => v.scriptURL.endsWith('/src/background.js') && v.runningStatus === 'stopped')) resolve();
+      });
+    });
+    await cdp.send('ServiceWorker.enable');
+    await cdp.send('ServiceWorker.stopAllWorkers');
+    await stopped;
+    await cdp.detach();
+  }
+
   readState() {
     return this.helper.evaluate(async () => (await chrome.storage.local.get('state')).state ?? null);
   }

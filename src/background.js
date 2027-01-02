@@ -1,4 +1,13 @@
-import { initialState, isTwitterUrl, nextTabKind, startBlock, startSession } from './rules.js';
+import {
+  badgeText,
+  initialState,
+  isTwitterUrl,
+  nextTabKind,
+  remainingMs,
+  startBlock,
+  startSession,
+  tick,
+} from './rules.js';
 import { deleteCookies, endLogin } from './logout.js';
 
 const TWITTER_PAGES = ['*://*.x.com/*', '*://*.twitter.com/*'];
@@ -88,10 +97,11 @@ async function reconcile() {
   const { block } = await loadState();
   if (!block) {
     await allowTwitter();
-    if (Object.values(await loadTabs()).includes('twitter')) await saveState(startSession(await loadState(), Date.now()));
-    return;
+    return countTime();
   }
 
+  await chrome.action.setBadgeText({ text: '' });
+  await stopTimer();
   if (Date.now() < block.until) {
     await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: [BLOCK_RULE.id], addRules: [BLOCK_RULE] });
     await sendTabsAway();
@@ -108,6 +118,39 @@ async function reconcile() {
   await saveTabs({});
   await saveState({ ...(await loadState()), block: null });
   for (const tab of await twitterTabs()) await ignoreClosedTab(chrome.tabs.reload(tab.id));
+}
+
+// Adds the viewing time since the last call, and ends the session if it ran out.
+async function countTime() {
+  let state = await loadState();
+  if (Object.values(await loadTabs()).includes('twitter')) state = startSession(state, Date.now());
+  if (!state.session) return stopTimer();
+
+  const viewing = await isViewing();
+  const now = Date.now();
+  state = tick(state, now, viewing);
+  await saveState(state);
+  const remaining = remainingMs(state.session);
+  if (remaining <= 0) return endSession();
+
+  // `limit` ends the session on time. `tick` saves the time used so far, and is
+  // the backup if `limit` is lost.
+  if (!(await chrome.alarms.get('tick'))) await chrome.alarms.create('tick', { periodInMinutes: 0.5 });
+  if (viewing) await chrome.alarms.create('limit', { when: now + remaining });
+  else await chrome.alarms.clear('limit');
+  await chrome.action.setBadgeText({ text: badgeText(state) });
+}
+
+async function stopTimer() {
+  await chrome.alarms.clear('tick');
+  await chrome.alarms.clear('limit');
+}
+
+async function isViewing() {
+  const { id, focused } = await chrome.windows.getLastFocused();
+  if (!focused || (await chrome.idle.queryState(15)) === 'locked') return false;
+  const [tab] = await chrome.tabs.query({ active: true, windowId: id });
+  return tab !== undefined && (await loadTabs())[tab.id] === 'twitter';
 }
 
 async function finishLogout() {
@@ -151,6 +194,9 @@ async function getView() {
 chrome.runtime.onInstalled.addListener(() => enqueue(reconcile));
 chrome.runtime.onStartup.addListener(() => enqueue(reconcile));
 chrome.alarms.onAlarm.addListener(() => enqueue(reconcile));
+chrome.tabs.onActivated.addListener(() => enqueue(reconcile));
+chrome.windows.onFocusChanged.addListener(() => enqueue(reconcile));
+chrome.idle.onStateChanged.addListener(() => enqueue(reconcile));
 
 chrome.tabs.onUpdated.addListener((tabId, change, tab) => enqueue(() => trackTab(tabId, tab)));
 chrome.tabs.onRemoved.addListener((tabId) => enqueue(() => trackTab(tabId, null)));
